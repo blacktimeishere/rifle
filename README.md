@@ -7,8 +7,9 @@
 <p align="center">把一天排成二十四格的本地待办 App</p>
 
 <p align="center">
-  <a href="docs/app-release.apk"><b>下载 APK</b></a> ·
-  <a href="docs/index.html">发布页</a>
+  <a href="https://blacktimeishere.github.io/rifle/"><b>在线发布页</b></a> ·
+  <a href="https://blacktimeishere.github.io/rifle/app-release.apk">直接下载 APK</a> ·
+  <a href="https://github.com/blacktimeishere/rifle/releases">版本记录</a>
 </p>
 
 ---
