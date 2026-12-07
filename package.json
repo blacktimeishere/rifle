@@ -1,0 +1,13 @@
+{
+  "name": "rifle-daily",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Rifle · 每日排期，带后台推送",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "web-push": "^3.6.7"
+  }
+}

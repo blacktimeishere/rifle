@@ -1,0 +1,9 @@
+# 签名密钥与口令：绝不入库
+*.jks
+*.keystore
+keystore.properties
+
+# 构建产物与本地环境
+.gradle/
+build/
+local.properties

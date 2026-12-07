@@ -1,0 +1,62 @@
+plugins {
+    id 'com.android.application'
+}
+
+/* 正式签名：口令放在 android/keystore.properties，不写进构建脚本 */
+def keystorePropsFile = rootProject.file('keystore.properties')
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
+android {
+    namespace 'app.rifle.daily'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'app.rifle.daily'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        release {
+            if (keystorePropsFile.exists()) {
+                storeFile rootProject.file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+                enableV1Signing true
+                enableV2Signing true
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+        }
+        release {
+            minifyEnabled false
+            shrinkResources false
+            if (keystorePropsFile.exists()) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    /* 页面只有一份：每次构建时从工程根目录复制进 assets，改 html 不用改两份 */
+    def webSrc = rootProject.file('../index.html')
+    tasks.register('copyWeb', Copy) {
+        from(webSrc)
+        into('src/main/assets')
+    }
+    tasks.named('preBuild').configure { dependsOn 'copyWeb' }
+}
