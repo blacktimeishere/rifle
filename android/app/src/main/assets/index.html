@@ -26,6 +26,8 @@
     --r:0px;
     /* 间距基准 4pt：首页各块只用这两档，避免各自随手取数 */
     --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-6:24px; --sp-8:32px;
+    /* 底部安全区：原生会写入 --safe-bottom；浏览器里退回 env() */
+    --sb:var(--safe-bottom,env(safe-area-inset-bottom,0px));
     --ease:cubic-bezier(.22,.75,.24,1);
     --ease-out:cubic-bezier(.16,.84,.28,1);
 
@@ -72,7 +74,7 @@
   .app{
     position:relative;z-index:1;
     width:100%;max-width:480px;margin:0 auto;
-    padding:0 18px calc(158px + env(safe-area-inset-bottom));
+    padding:0 18px calc(158px + var(--sb));
   }
   /* 首页没有悬浮按钮，底部只留出导航高度，圆环与输入框撑满整屏 */
   /* --dockh 取自 dock 的 offsetHeight，已经含了安全区，不能再叠一次 */
@@ -547,7 +549,7 @@
   .addbar{
     position:fixed;z-index:40;
     right:max(16px, calc((100vw - 480px)/2 + 18px));
-    bottom:calc(76px + env(safe-area-inset-bottom));
+    bottom:calc(76px + var(--sb));
     padding:0;background:none;
     transition:opacity .18s var(--ease),transform .18s var(--ease),visibility .18s;
   }
@@ -576,21 +578,21 @@
   .dock{
     position:fixed;left:0;right:0;bottom:0;z-index:45;
     background:var(--paper);border-top:1px solid var(--line-2);
-    padding-bottom:env(safe-area-inset-bottom);
-    transition:transform .2s var(--ease);
+    padding-bottom:var(--sb);
+    transition:opacity .16s var(--ease);
     /* 导航是按钮不是正文，长按不该选中文字 */
     -webkit-user-select:none;user-select:none;
   }
   /* 键盘弹起时 fixed 底栏会被顶到键盘上方，正好压住输入框。
-     让它退场，把可视区整个留给正在写的那一行 */
-  body.kb-open .dock{transform:translateY(110%)}
+     直接淡出而不是滑走——位移会让人以为底栏在自己动 */
+  body.kb-open .dock{opacity:0;visibility:hidden;pointer-events:none}
   body.kb-open .dock-tab .ico{animation-play-state:paused}
   /* 悬浮的加号同样会浮在键盘上方挡路 */
   body.kb-open .addbar{opacity:0;visibility:hidden;pointer-events:none}
   body.kb-open .orb-zone{overflow:visible}
   body.kb-open .orb-dock{padding-bottom:12px}
   /* 底栏退场后不再需要给它留 158px，否则输入时下面空一大块 */
-  body.kb-open .app{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+  body.kb-open .app{padding-bottom:calc(24px + var(--sb))}
   .dock-in{width:min(480px,100%);margin:0 auto;height:54px;display:flex;align-items:stretch}
   .dock-tab{
     position:relative;flex:1 1 0;min-width:0;
@@ -686,7 +688,7 @@
     background:var(--paper);
     border-top:1px solid var(--ink);
     transition:transform .3s var(--ease-out);
-    padding-bottom:calc(14px + env(safe-area-inset-bottom));
+    padding-bottom:calc(14px + var(--sb));
     -webkit-overflow-scrolling:touch;
   }
   .sheet.in{transform:translate(-50%,0)}
@@ -799,7 +801,7 @@
   .btn:active{transform:translateY(1px)}
 
   .toast{
-    position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));
+    position:fixed;left:50%;bottom:calc(84px + var(--sb));
     transform:translate(-50%,8px);z-index:70;
     padding:9px 14px;background:var(--ink);color:var(--paper);
     font-size:12px;letter-spacing:.02em;opacity:0;pointer-events:none;
@@ -875,7 +877,7 @@
   }
 .fit-zone .foot-acts button:hover{border-color:var(--ink);color:var(--ink)}
 .fit-zone .toast{
-    position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));z-index:120;
+    position:fixed;left:50%;bottom:calc(24px + var(--sb));z-index:120;
     transform:translate(-50%,12px);opacity:0;pointer-events:none;
     background:var(--ink);color:var(--paper);padding:9px 14px;
     font-size:12px;white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis;
@@ -1414,7 +1416,7 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
   .orb-stage #orbCanvas,.orb-stage #orbAltCanvas{grid-area:1/1}
   .orb-dock{
     display:flex;justify-content:center;align-items:flex-end;
-    padding:0 0 calc(var(--sp-3) + env(safe-area-inset-bottom));
+    padding:0 0 calc(var(--sp-3) + var(--sb));
   }
   @keyframes orb-enter-rise{
     from{opacity:0;transform:translate3d(0,10px,0)}
@@ -1424,7 +1426,7 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
   @media (max-width:720px){
     .orb-stage::before{width:min(66vh,400px);height:min(66vh,400px)}
     .orb-zone #orbCanvas,.orb-zone #orbAltCanvas{width:min(76vw,340px)}
-    .orb-dock{padding:0 14px calc(var(--sp-3) + env(safe-area-inset-bottom))}
+    .orb-dock{padding:0 14px calc(var(--sp-3) + var(--sb))}
     .ai-chat-log{max-height:min(24vh,176px)}
   }
   @media (max-height:680px){
@@ -7959,6 +7961,18 @@ let currentDay = dayKey();
     ('serviceWorker' in navigator) && ('PushManager' in window);
   /* 装在手机上的时候，这条桥把提醒交给系统闹钟，不依赖网络 */
   const NATIVE = !!(window.AndroidRifle && window.AndroidRifle.platform && window.AndroidRifle.platform() === 'android');
+
+  /* WebView 里 env(safe-area-inset-bottom) 恒为 0，底部导航会贴到手势条下面。
+     原生量好高度写进 --safe-bottom，这里启动时先读一次，之后由原生在变化时更新 */
+  (function syncSafeBottom() {
+    if (!NATIVE) return;
+    try {
+      const v = Number(window.AndroidRifle.safeBottom && window.AndroidRifle.safeBottom());
+      if (isFinite(v) && v >= 0) {
+        document.documentElement.style.setProperty('--safe-bottom', v + 'px');
+      }
+    } catch (e) {}
+  })();
 
   /* 页脚版本号：APK 里直接读构建版本，网页预览用兜底值 */
   (function syncAppVersion() {

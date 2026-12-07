@@ -30,14 +30,27 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> fileCb;
     private String pendingTaskId = null;
+    /* 底部安全区（CSS px）。WebView 不认 env(safe-area-inset-bottom)，
+       所以由原生量出来传给页面，底部导航才不会被手势条压住 */
+    private int safeBottomDp = 0;
     private static final int REQ_FILE = 1001;
     private static final int REQ_NOTIFY = 1002;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        /* 统一贴边行为：新系统本来就强制贴边，旧系统却会把内容排到系统栏之间，
+           两套布局让底部距离忽近忽远。关掉 fitsSystemWindows，交给下面的 insets 接管 */
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+        }
         Reminders.ensureChannel(this);
         pendingTaskId = getIntent().getStringExtra("taskId");
+
+        /* 只有调试构建才允许远程调试，正式包保持关闭 */
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            WebView.setWebContentsDebuggingEnabled(true);
+        }
 
         web = new WebView(this);
         WebSettings s = web.getSettings();
@@ -93,7 +106,19 @@ public class MainActivity extends Activity {
                 top = insets.getSystemWindowInsetTop();
                 bottom = insets.getSystemWindowInsetBottom();
             }
-            v.setPadding(0, top, 0, bottom);
+            /* 顶部由原生补；底部交给页面，用 --safe-bottom 精确控制间距，
+               否则 WebView 里 env() 恒为 0，dock 会直接贴到手势条下面 */
+            v.setPadding(0, top, 0, 0);
+            float d = getResources().getDisplayMetrics().density;
+            int bottomDp = Math.round(bottom / d);
+            if (bottomDp != safeBottomDp) {
+                safeBottomDp = bottomDp;
+                if (web != null) {
+                    web.evaluateJavascript(
+                            "document.documentElement.style.setProperty('--safe-bottom','"
+                                    + bottomDp + "px')", null);
+                }
+            }
             return insets;
         });
 
@@ -175,6 +200,12 @@ public class MainActivity extends Activity {
 
     /* 页面调用的桥：只做提醒相关的事，别的什么也不给 */
     class Bridge {
+
+        /* 页面启动时兜底读一次：inset 可能在脚本执行之后才分发 */
+        @JavascriptInterface
+        public int safeBottom() {
+            return safeBottomDp;
+        }
 
         @JavascriptInterface
         public String appVersion() {
