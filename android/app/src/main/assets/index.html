@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' fill='%2327313b'/%3E%3Crect x='2' y='2' width='4' height='4' fill='%23ffffff'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%2016'%3E%3Crect%20width='16'%20height='16'%20fill='%23ffffff'/%3E%3Ccircle%20cx='8'%20cy='8'%20r='6.4'%20fill='none'%20stroke='%233f6b8e'%20stroke-width='1.5'/%3E%3Ccircle%20cx='9.58'%20cy='12.85'%20r='0.55'%20fill='%233f6b8e'/%3E%3Ccircle%20cx='8.56'%20cy='13.37'%20r='0.60'%20fill='%233f6b8e'/%3E%3Ccircle%20cx='7.46'%20cy='13.17'%20r='0.55'%20fill='%233f6b8e'/%3E%3Ccircle%20cx='10.80'%20cy='12.85'%20r='0.45'%20fill='%233f6b8e'/%3E%3Ccircle%20cx='6.27'%20cy='13.33'%20r='0.45'%20fill='%233f6b8e'/%3E%3Ccircle%20cx='8.00'%20cy='12.50'%20r='0.42'%20fill='%233f6b8e'/%3E%3C/svg%3E">
 <title>Rifle · 每日排期</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -49,9 +49,17 @@
     font-family:var(--font-sans);font-size:14px;line-height:1.6;
     -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
     min-height:100vh;overscroll-behavior-y:contain;
+    /* 关掉安卓的点击灰块，按钮有自己的按下反馈 */
+    -webkit-tap-highlight-color:transparent;
   }
   [hidden]{display:none!important}
   ::selection{background:var(--ink);color:var(--paper)}
+  /* 输入框与正文必须能选中、能长按粘贴：WebView 的选择菜单依赖这几条，
+     缺了它们在某些机型上长按只出「全选」或干脆没反应 */
+  input,textarea,[contenteditable="true"]{
+    -webkit-user-select:text;user-select:text;-webkit-touch-callout:default;
+  }
+  .chat-bubble,.row-note,.jr-body,.me-ai-note,.tb-n{-webkit-user-select:text;user-select:text}
   button,input,select{font:inherit;color:inherit}
   button{cursor:pointer;background:none;border:0;padding:0}
   h1,h2,h3,p,ul,li,dl,dt,dd{margin:0}
@@ -67,7 +75,8 @@
     padding:0 18px calc(158px + env(safe-area-inset-bottom));
   }
   /* 首页没有悬浮按钮，底部只留出导航高度，圆环与输入框撑满整屏 */
-  body[data-view="orb"] .app{padding-bottom:calc(var(--dockh,56px) + env(safe-area-inset-bottom))}
+  /* --dockh 取自 dock 的 offsetHeight，已经含了安全区，不能再叠一次 */
+  body[data-view="orb"] .app{padding-bottom:var(--dockh,56px)}
   @media (min-width:520px){
     .app{border-left:1px solid var(--line);border-right:1px solid var(--line);
       min-height:100vh;padding-left:18px;padding-right:18px}
@@ -568,7 +577,20 @@
     position:fixed;left:0;right:0;bottom:0;z-index:45;
     background:var(--paper);border-top:1px solid var(--line-2);
     padding-bottom:env(safe-area-inset-bottom);
+    transition:transform .2s var(--ease);
+    /* 导航是按钮不是正文，长按不该选中文字 */
+    -webkit-user-select:none;user-select:none;
   }
+  /* 键盘弹起时 fixed 底栏会被顶到键盘上方，正好压住输入框。
+     让它退场，把可视区整个留给正在写的那一行 */
+  body.kb-open .dock{transform:translateY(110%)}
+  body.kb-open .dock-tab .ico{animation-play-state:paused}
+  /* 悬浮的加号同样会浮在键盘上方挡路 */
+  body.kb-open .addbar{opacity:0;visibility:hidden;pointer-events:none}
+  body.kb-open .orb-zone{overflow:visible}
+  body.kb-open .orb-dock{padding-bottom:12px}
+  /* 底栏退场后不再需要给它留 158px，否则输入时下面空一大块 */
+  body.kb-open .app{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
   .dock-in{width:min(480px,100%);margin:0 auto;height:54px;display:flex;align-items:stretch}
   .dock-tab{
     position:relative;flex:1 1 0;min-width:0;
@@ -1361,7 +1383,8 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
     --accent:#3f6b8e;
     --orb-glow:rgba(63,107,142,.11);
     --ease-out-quart:cubic-bezier(.25,1,.5,1);
-    min-height:calc(100vh - var(--dockh,56px) - env(safe-area-inset-bottom));
+    min-height:calc(100vh - var(--dockh,56px));
+    min-height:calc(100dvh - var(--dockh,56px));
     display:flex;flex-direction:column;justify-content:center;
     padding-top:clamp(28px,9vh,100px);
     color:var(--ink);font-family:var(--font-sans);
@@ -1438,7 +1461,7 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
     50%{box-shadow:0 0 0 13px rgba(255,255,255,.05),0 10px 52px rgba(0,0,0,.30)}}
   .tour-card{position:fixed;z-index:2;left:50%;transform:translateX(-50%);
     width:calc(100% - 32px);max-width:440px;
-    bottom:calc(var(--dockh,56px) + 18px + env(safe-area-inset-bottom));
+    bottom:calc(var(--dockh,56px) + 18px);
     pointer-events:auto;background:var(--card);color:var(--ink);
     border:1px solid var(--line);border-radius:22px;
     box-shadow:0 22px 60px rgba(0,0,0,.24);animation:tourCardIn .5s var(--ease) both}
@@ -4085,8 +4108,7 @@ function setDockZone(zone) {
   $('#addbar').classList.toggle('is-away', z !== 'day');
   $('#dock').dataset.zone = z;
   document.body.dataset.view = z;
-  const dockH = $('#dock').offsetHeight;
-  if (dockH) document.documentElement.style.setProperty('--dockh', dockH + 'px');
+  syncDockH();
   if (z === 'me') renderMe();
   if (z === 'journal' && window.RifleJournal) window.RifleJournal.render();
   /* 回到首页时把对话滚到底：她可能在别的板块里说过话 */
@@ -4103,6 +4125,52 @@ function gotoZone(zone) {
   setDockZone(zone);
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
+
+/* 底栏高度受系统字号、横竖屏、安全区影响；只在切页时算一次会失准，
+   失准的后果是内容被挡住、或者底部多出一段空白 */
+function syncDockH() {
+  const d = document.getElementById('dock');
+  if (!d) return;
+  const h = d.offsetHeight;
+  if (h) document.documentElement.style.setProperty('--dockh', h + 'px');
+}
+window.addEventListener('resize', syncDockH);
+window.addEventListener('orientationchange', () => setTimeout(syncDockH, 160));
+if (window.ResizeObserver) {
+  const dockEl = document.getElementById('dock');
+  if (dockEl) { try { new ResizeObserver(syncDockH).observe(dockEl); } catch (e) {} }
+}
+
+/* 键盘弹起时 fixed 底栏会压住输入框。这里用焦点判断最稳：
+   activity 是 adjustResize，窗口本身随键盘缩小，visualViewport 量不出「溢出」，
+   靠它判断会漏掉，底栏就留在键盘上方挡着 */
+(function watchKeyboard() {
+  const isField = (el) => !!(el && el.matches && el.matches('input, textarea, [contenteditable="true"]'));
+  document.addEventListener('focusin', (e) => {
+    if (isField(e.target)) document.body.classList.add('kb-open');
+  });
+  document.addEventListener('focusout', (e) => {
+    if (!isField(e.target)) return;
+    /* 收键盘前焦点会短暂落到 body，等一下再确认，避免底栏闪一下 */
+    setTimeout(() => {
+      if (!isField(document.activeElement)) document.body.classList.remove('kb-open');
+    }, 140);
+  });
+})();
+
+/* 聚焦后若输入框落在键盘底下，把它带回可视区中间，否则看不见也点不到 */
+document.addEventListener('focusin', (e) => {
+  const t = e.target;
+  if (!t || !t.matches || !t.matches('input, textarea')) return;
+  setTimeout(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const r = t.getBoundingClientRect();
+    if (r.bottom > vv.height - 16 || r.top < 8) {
+      try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) {}
+    }
+  }, 320);
+});
 
 /* ── 左右滑动切换板块：横滑切页，竖滑照常滚屏 ── */
 (function initZoneSwipe() {
