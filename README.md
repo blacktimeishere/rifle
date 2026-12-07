@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="https://blacktimeishere.github.io/rifle/"><b>在线发布页</b></a> ·
-  <a href="https://blacktimeishere.github.io/rifle/app-release.apk">直接下载 APK</a> ·
+  <a href="https://github.com/blacktimeishere/rifle/releases/latest/download/app-release.apk">直接下载 APK</a> ·
   <a href="https://github.com/blacktimeishere/rifle/releases">版本记录</a>
 </p>
 
@@ -83,7 +83,7 @@
 
 ### Android
 
-1. 下载 [`docs/app-release.apk`](docs/app-release.apk)
+1. 下载 [`app-release.apk`](https://github.com/blacktimeishere/rifle/releases/latest/download/app-release.apk)
 2. 在系统设置里允许「安装未知来源应用」
 3. 安装并打开
 
