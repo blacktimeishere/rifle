@@ -51,6 +51,9 @@ public class MainActivity extends Activity {
         s.setTextZoom(100);
         web.setBackgroundColor(Color.WHITE);
         web.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
+        /* 输入框的长按选择/粘贴菜单依赖这个开关，别让它被容器吃掉 */
+        web.setLongClickable(true);
+        web.setHapticFeedbackEnabled(true);
         web.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         web.setWebViewClient(new WebViewClient() {
@@ -81,8 +84,9 @@ public class MainActivity extends Activity {
             int top;
             int bottom;
             if (Build.VERSION.SDK_INT >= 30) {
-                android.graphics.Insets bars = insets.getInsets(
-                        WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
+                /* 只补系统栏。键盘的高度不能再加一遍——activity 是 adjustResize，
+                   窗口已经随键盘缩小了，这里再补一次会把整页顶上去、底栏悬空 */
+                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
                 top = bars.top;
                 bottom = bars.bottom;
             } else {
