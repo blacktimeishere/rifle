@@ -22,6 +22,8 @@
     --accent:#4f6d86;--accent-deep:#36516a;--accent-wash:rgba(79,109,134,.09);
     --on-accent:#ffffff;--tape-2:var(--ink);
     --scrim:rgba(39,49,59,.36);
+    /* 已完成格子的底色。不能直接用 --ink：夜间它是浅色，整块会亮得刺眼 */
+    --cell-done:#27313b;
 
     --r:0px;
     /* 间距基准 4pt：首页各块只用这两档，避免各自随手取数 */
@@ -42,6 +44,7 @@
     --accent:#90afc8;--accent-deep:#b0c9dc;--accent-wash:rgba(144,175,200,.14);
     --on-accent:#161c22;--tape-2:#080c10;
     --scrim:rgba(5,9,13,.6);
+    --cell-done:#3f6b8e;
   }
 
   *,*::before,*::after{box-sizing:border-box}
@@ -55,6 +58,8 @@
     height:100%;overflow:hidden;
     /* 关掉安卓的点击灰块，按钮有自己的按下反馈 */
     -webkit-tap-highlight-color:transparent;
+    /* 去掉双击缩放和 300ms 点击延迟；双指缩放仍可用，不影响无障碍 */
+    touch-action:manipulation;
   }
   [hidden]{display:none!important}
   ::selection{background:var(--ink);color:var(--paper)}
@@ -201,6 +206,10 @@
   }
   .day-step:hover{border-color:var(--line-3);color:var(--ink)}
   .day-step:active{transform:translateY(1px)}
+  /* 翻到头了要让按钮看得出来，不然点了没反应像是卡住 */
+  .day-step:disabled{opacity:.26;cursor:default}
+  .day-step:disabled:hover{border-color:var(--line);color:var(--ink-2)}
+  .day-step:disabled:active{transform:none}
   .day-today{
     margin-left:auto;font-family:var(--font-mono);font-size:9px;letter-spacing:.08em;
     color:var(--accent);border:1px solid var(--line);padding:4px 8px;background:var(--card);
@@ -372,9 +381,9 @@
     border-color:var(--line-3);
     background-image:repeating-linear-gradient(45deg,var(--line) 0 1px,transparent 1px 4px);
   }
-  .cell.is-done{background:var(--ink);border-color:var(--ink)}
-  .cell.is-done b{color:var(--paper)}
-  .cell.is-done .dots i{background:var(--paper);opacity:.42}
+  .cell.is-done{background:var(--cell-done);border-color:var(--cell-done)}
+  .cell.is-done b{color:#ffffff}
+  .cell.is-done .dots i{background:#ffffff;opacity:.42}
   .cell.is-now{border-color:var(--accent);border-width:2px}
   .cell.is-now b{color:var(--accent);font-weight:700}
   .cell.is-now.is-done{background:var(--accent);border-color:var(--accent)}
@@ -451,7 +460,10 @@
   .row:first-of-type{border-top:1px solid var(--line)}
   .row:hover{background:var(--card-hover)}
   .row-main{
-    flex:1 1 auto;display:grid;grid-template-columns:44px minmax(0,1fr) 26px;
+    /* 基础宽度必须给 0：标题是 nowrap，min-content 很宽，
+       用 auto 会把星标和更多按钮挤到下一行，把手也会独占一行 */
+    flex:1 1 0;min-width:0;
+    display:grid;grid-template-columns:44px minmax(0,1fr) 26px;
     align-items:center;gap:10px;padding:11px 2px;text-align:left;min-height:58px;
   }
   .row-t{
@@ -1380,13 +1392,15 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
   }
   #aiChatInput::placeholder{color:var(--ink-4)}
   #aiSendBtn{
+    position:relative;
     flex:0 0 auto;width:30px;height:30px;padding:0;
     border:0;border-radius:50%;
     background:var(--accent);color:var(--on-accent);
     font-size:15px;line-height:1;
   }
+  /* 视觉保持 30px，但把可点范围撑到 44px，手指不用瞄那么准 */
+  #aiSendBtn::before{content:"";position:absolute;inset:-7px;border-radius:50%}
   #aiSendBtn:hover{background:var(--accent-deep)}
-  #aiSendBtn:disabled{opacity:.4;cursor:default}
   #aiSendBtn:disabled{opacity:.4;cursor:default}
   /* ── ORB AI 首页（融入 Rifle 视觉） ── */
   .orb-zone{
@@ -3275,14 +3289,19 @@ function renderDayBar() {
   if (gt) gt.textContent = isToday ? '今天二十四格' : viewDay.slice(5) + ' 二十四格';
   const lt = $('#listTitle');
   if (lt) lt.textContent = isToday ? '今日清单' : viewDay.slice(5) + ' 清单';
+  /* 翻到两端就把箭头置灰，避免「点了没反应」 */
+  const prev = $('#dayPrev'), next = $('#dayNext');
+  if (next) next.disabled = viewDay >= dayKey(new Date(Date.now() + 90 * 864e5));
+  if (prev) prev.disabled = viewDay <= dayKey(new Date(Date.now() - 365 * 864e5));
 }
 
 function shiftDay(delta) {
   const d = new Date(viewDay + 'T00:00:00');
   d.setDate(d.getDate() + delta);
   const k = dayKey(d);
-  /* 最多往后翻 90 天，避免无限翻页 */
+  /* 往后 90 天、往前一年，两端都要有边界 */
   if (k > dayKey(new Date(Date.now() + 90 * 864e5))) return;
+  if (k < dayKey(new Date(Date.now() - 365 * 864e5))) return;
   viewDay = k;
   if (k >= dayKey()) materialize(k);  /* 未来的固定安排要靠这里铺出来 */
   persist();
