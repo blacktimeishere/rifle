@@ -1234,6 +1234,21 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
   .me-avatar-prev .ico{width:14px;height:14px}
   .me-avatar-btns{display:flex;flex:0 0 auto;gap:6px}
   .me-avatar-btns .me-btn{padding:6px 9px}
+  /* 头像取景：方形，和聊天里显示的形状一致 */
+  .av-stage{display:grid;place-items:center;padding:20px 18px 4px}
+  .av-stage canvas{
+    display:block;width:min(72vw,300px);height:min(72vw,300px);
+    background:var(--paper-2);border:1px solid var(--line-2);
+    /* 必须禁掉，否则双指会被浏览器当成页面缩放抢走 */
+    touch-action:none;cursor:grab;
+  }
+  .av-stage canvas:active{cursor:grabbing}
+  .av-tip{
+    margin:0;padding:10px 18px 0;text-align:center;
+    font-family:var(--font-mono);font-size:10px;color:var(--ink-4);letter-spacing:.02em;
+  }
+  .av-actions{display:flex;gap:8px;padding:14px 18px 8px}
+  .av-actions .me-btn{flex:1 1 0;text-align:center;padding:10px 12px}
   .me-mood{margin-top:6px;font-size:10px;line-height:1.6;color:var(--ink-3)}
   .me-mood b{font-weight:600;color:var(--accent)}
   .me-role-chips .me-ai-proto-btn{height:34px;font-size:11px}
@@ -2128,6 +2143,26 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
     </div>
   </div>
 </div>
+
+<section class="sheet" id="avSheet" role="dialog" aria-modal="true" aria-labelledby="avTitle" hidden>
+  <div class="grip" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <span class="sheet-stamp" aria-hidden="true">◻</span>
+    <div class="sheet-head-txt">
+      <span class="sheet-k">头像</span>
+      <h2 id="avTitle">调整范围</h2>
+    </div>
+    <button class="icon-btn" id="avClose" type="button" aria-label="关闭">
+      <svg class="ico" aria-hidden="true" style="transform:rotate(45deg)"><use href="#i-plus"/></svg>
+    </button>
+  </div>
+  <div class="av-stage"><canvas id="avCanvas"></canvas></div>
+  <p class="av-tip">双指缩放，单指拖动。方框里看到的就是头像。</p>
+  <div class="av-actions">
+    <button type="button" class="me-btn" id="avCancel">取消</button>
+    <button type="button" class="me-btn me-btn--solid" id="avConfirm">用这张</button>
+  </div>
+</section>
 
 <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
   <div class="grip" aria-hidden="true"></div>
@@ -5927,34 +5962,186 @@ let currentDay = dayKey();
     });
   }
 
-  function pickAvatar(file) {
+  /* ── 头像取景：双指缩放、单指拖动，框里看到的就是成品 ── */
+  const avEdit = { img: null, d: 300, dpr: 1, scale: 1, min: 1, max: 4, x: 0, y: 0 };
+
+  function avDraw() {
+    const cv = $('#avCanvas');
+    if (!cv || !avEdit.img) return;
+    const d = avEdit.d;
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(avEdit.dpr, 0, 0, avEdit.dpr, 0, 0);
+    ctx.clearRect(0, 0, d, d);
+    ctx.drawImage(avEdit.img, avEdit.x, avEdit.y,
+      avEdit.img.naturalWidth * avEdit.scale, avEdit.img.naturalHeight * avEdit.scale);
+  }
+
+  /* 图片必须盖满取景框，不能露出底 */
+  function avClamp() {
+    const d = avEdit.d;
+    const w = avEdit.img.naturalWidth * avEdit.scale;
+    const h = avEdit.img.naturalHeight * avEdit.scale;
+    avEdit.x = Math.min(0, Math.max(d - w, avEdit.x));
+    avEdit.y = Math.min(0, Math.max(d - h, avEdit.y));
+  }
+
+  function avZoomAt(nextScale, cx, cy) {
+    const ns = Math.min(avEdit.max, Math.max(avEdit.min, nextScale));
+    if (!avEdit.img || ns === avEdit.scale) return;
+    const k = ns / avEdit.scale;
+    avEdit.x = cx - (cx - avEdit.x) * k;
+    avEdit.y = cy - (cy - avEdit.y) * k;
+    avEdit.scale = ns;
+    avClamp();
+    avDraw();
+  }
+
+  function avOpen(file) {
     if (!file) return;
     if (!/^image\//.test(file.type || '')) { toast('选一张图片'); return; }
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
-      try {
-        const side = Math.min(img.naturalWidth, img.naturalHeight);
-        if (!side) throw new Error('empty');
-        const cv = document.createElement('canvas');
-        cv.width = 160;
-        cv.height = 160;
-        const ctx = cv.getContext('2d');
-        ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 160, 160);
-        aiSoul.avatar = cv.toDataURL('image/jpeg', 0.85);
-        saveSoul();
-        renderAvatarUI();
-        refreshChatAvatars();
-        toast('头像换好了');
-      } catch (err) {
-        toast('这张图读不了');
-      } finally {
-        URL.revokeObjectURL(url);
-      }
+      URL.revokeObjectURL(url);
+      if (!img.naturalWidth || !img.naturalHeight) { toast('这张图读不了'); return; }
+      const d = Math.min(300, Math.round(Math.min(window.innerWidth * 0.72, 300)));
+      const cv = $('#avCanvas');
+      const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+      cv.width = Math.round(d * dpr);
+      cv.height = Math.round(d * dpr);
+      cv.style.width = d + 'px';
+      cv.style.height = d + 'px';
+      /* 初始按「短边铺满」摆放，至少能看清整张 */
+      const s = Math.max(d / img.naturalWidth, d / img.naturalHeight);
+      avEdit.img = img; avEdit.d = d; avEdit.dpr = dpr;
+      avEdit.min = s; avEdit.max = s * 4; avEdit.scale = s;
+      avEdit.x = (d - img.naturalWidth * s) / 2;
+      avEdit.y = (d - img.naturalHeight * s) / 2;
+      avDraw();
+      const sheet = $('#avSheet'), scrim = $('#scrim');
+      if (!sheet) return;
+      sheet.hidden = false;
+      requestAnimationFrame(() => sheet.classList.add('in'));
+      if (scrim) { scrim.hidden = false; requestAnimationFrame(() => scrim.classList.add('in')); }
     };
     img.onerror = () => { URL.revokeObjectURL(url); toast('这张图读不了'); };
     img.src = url;
   }
+
+  function avClose() {
+    const sheet = $('#avSheet'), scrim = $('#scrim');
+    if (sheet) { sheet.classList.remove('in'); setTimeout(() => { sheet.hidden = true; }, 240); }
+    if (scrim) { scrim.classList.remove('in'); setTimeout(() => { scrim.hidden = true; }, 240); }
+    avEdit.img = null;
+  }
+
+  function avSave() {
+    const img = avEdit.img;
+    if (!img) return;
+    const s = avEdit.scale, d = avEdit.d;
+    const cv = document.createElement('canvas');
+    cv.width = 160;
+    cv.height = 160;
+    const ctx = cv.getContext('2d');
+    const side = d / s;                       /* 取景框对应的原图边长 */
+    ctx.drawImage(img, -avEdit.x / s, -avEdit.y / s, side, side, 0, 0, 160, 160);
+    try {
+      aiSoul.avatar = cv.toDataURL('image/jpeg', 0.86);
+    } catch (e) {
+      toast('这张图存不下来，换一张试试');
+      return;
+    }
+    saveSoul();
+    renderAvatarUI();
+    refreshChatAvatars();
+    avClose();
+    toast('头像换好了');
+  }
+
+  function bindAvatarEditor() {
+    const cv = $('#avCanvas');
+    if (!cv) return;
+    const pts = new Map();
+    let base = null;
+
+    cv.addEventListener('pointerdown', (e) => {
+      if (!avEdit.img) return;
+      e.preventDefault();
+      try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 1) {
+        base = { mode: 1, px: e.clientX, py: e.clientY, ox: avEdit.x, oy: avEdit.y };
+      } else if (pts.size === 2) {
+        const [a, b] = [...pts.values()];
+        base = {
+          mode: 2, dist: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+          scale: avEdit.scale, ox: avEdit.x, oy: avEdit.y
+        };
+      }
+    }, { passive: false });
+
+    cv.addEventListener('pointermove', (e) => {
+      if (!avEdit.img || !pts.has(e.pointerId)) return;
+      e.preventDefault();
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (pts.size === 1) {
+        if (!base || base.mode !== 1) {
+          base = { mode: 1, px: e.clientX, py: e.clientY, ox: avEdit.x, oy: avEdit.y };
+          return;
+        }
+        avEdit.x = base.ox + (e.clientX - base.px);
+        avEdit.y = base.oy + (e.clientY - base.py);
+        avClamp();
+        avDraw();
+        return;
+      }
+
+      if (pts.size >= 2) {
+        const [a, b] = [...pts.values()];
+        const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+        if (!base || base.mode !== 2) {
+          base = { mode: 2, dist, scale: avEdit.scale, ox: avEdit.x, oy: avEdit.y };
+          return;
+        }
+        const rect = cv.getBoundingClientRect();
+        const cx = (a.x + b.x) / 2 - rect.left;
+        const cy = (a.y + b.y) / 2 - rect.top;
+        const ns = Math.min(avEdit.max, Math.max(avEdit.min, base.scale * (dist / base.dist)));
+        const k = ns / base.scale;
+        avEdit.scale = ns;
+        avEdit.x = cx - (cx - base.ox) * k;
+        avEdit.y = cy - (cy - base.oy) * k;
+        avClamp();
+        avDraw();
+      }
+    }, { passive: false });
+
+    const end = (e) => {
+      pts.delete(e.pointerId);
+      if (pts.size === 0) { base = null; return; }
+      const [a] = [...pts.values()];
+      base = { mode: 1, px: a.x, py: a.y, ox: avEdit.x, oy: avEdit.y };
+    };
+    cv.addEventListener('pointerup', end);
+    cv.addEventListener('pointercancel', end);
+
+    /* 桌面上用滚轮也能缩放，方便预览 */
+    cv.addEventListener('wheel', (e) => {
+      if (!avEdit.img) return;
+      e.preventDefault();
+      const rect = cv.getBoundingClientRect();
+      avZoomAt(avEdit.scale * (e.deltaY > 0 ? 0.9 : 1.1), e.clientX - rect.left, e.clientY - rect.top);
+    }, { passive: false });
+
+    const ok = $('#avConfirm'), no = $('#avCancel'), x = $('#avClose');
+    if (ok) ok.addEventListener('click', avSave);
+    if (no) no.addEventListener('click', avClose);
+    if (x) x.addEventListener('click', avClose);
+  }
+
+  /* 保留原入口名，选完图先进取景面板 */
+  function pickAvatar(file) { avOpen(file); }
 
   function renderMemories() {
     const list = $('#aiMemList');
@@ -7784,6 +7971,7 @@ let currentDay = dayKey();
       toast('已换回默认头像');
     });
 
+    bindAvatarEditor();
     renderAvatarUI();
     Object.keys(aiDirty).forEach((id) => {
       const el = document.getElementById(id);
