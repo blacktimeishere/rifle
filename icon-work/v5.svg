@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 512 512"><rect width="512" height="512" fill="#ffffff"/>
+  <defs><linearGradient id="g" x1="0.12" y1="0.08" x2="0.9" y2="0.95"><stop offset="0%" stop-color="#a9c9df"/><stop offset="46%" stop-color="#6589a1"/><stop offset="100%" stop-color="#2f5570"/></linearGradient></defs>
+  <path fill-rule="evenodd" fill="url(#g)" d="M256.00,56.00a200.00,200.00 0 1,0 0.01,0z M254.00,60.50a193.50,193.50 0 1,0 0.01,0z"/>
+</svg>
