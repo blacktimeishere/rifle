@@ -45,12 +45,14 @@
   }
 
   *,*::before,*::after{box-sizing:border-box}
-  html{-webkit-text-size-adjust:100%}
+  html{-webkit-text-size-adjust:100%;height:100%}
   body{
     margin:0;background:var(--paper);color:var(--ink);
     font-family:var(--font-sans);font-size:14px;line-height:1.6;
     -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
-    min-height:100vh;overscroll-behavior-y:contain;
+    /* 页面不整体滚动：内容在 .app 里滚。否则切到内容长的板块时
+       浏览器会重算 layout viewport，fixed 底栏跟着上下跳 16px */
+    height:100%;overflow:hidden;
     /* 关掉安卓的点击灰块，按钮有自己的按下反馈 */
     -webkit-tap-highlight-color:transparent;
   }
@@ -75,7 +77,13 @@
     position:relative;z-index:1;
     width:100%;max-width:480px;margin:0 auto;
     padding:0 18px calc(158px + var(--sb));
+    /* 滚动都发生在这里，body 高度恒定，视口不会抖 */
+    height:100%;overflow-y:auto;overflow-x:hidden;
+    overscroll-behavior-y:contain;
+    -webkit-overflow-scrolling:touch;
+    scrollbar-width:none;
   }
+  .app::-webkit-scrollbar{width:0;height:0}
   /* 首页没有悬浮按钮，底部只留出导航高度，圆环与输入框撑满整屏 */
   /* --dockh 取自 dock 的 offsetHeight，已经含了安全区，不能再叠一次 */
   body[data-view="orb"] .app{padding-bottom:var(--dockh,56px)}
@@ -4123,9 +4131,15 @@ function setDockZone(zone) {
   /* 部件入场：等这一帧的渲染落定再排，避免动画被跳过 */
   if (z !== 'orb') requestAnimationFrame(() => dvPlayZone(z));
 }
+/* 页面滚动发生在 .app 里，重置位置也要找它 */
+function scrollAppTop() {
+  const app = document.querySelector('.app');
+  if (app) app.scrollTop = 0;
+}
+
 function gotoZone(zone) {
   setDockZone(zone);
-  window.scrollTo({ top: 0, behavior: 'auto' });
+  scrollAppTop();
 }
 
 /* 底栏高度受系统字号、横竖屏、安全区影响；只在切页时算一次会失准，
@@ -8990,7 +9004,7 @@ let currentDay = dayKey();
     if (text && text.value !== (jrEntry(jrDay, false) || {}).text) jrCommit();
     jrDay = day;
     renderJournal();
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    scrollAppTop();
   }
 
   function jrCommit() {
