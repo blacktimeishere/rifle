@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0.5" y1="0" x2="0.5" y2="1"><stop offset="0%" stop-color="#4a7392"/><stop offset="45%" stop-color="#2f5570"/><stop offset="100%" stop-color="#1b3348"/></linearGradient></defs><path fill-rule="evenodd" fill="url(#g)" d="M256.00,136.00a120.00,120.00 0 1,0 0.01,0z M256.00,143.80a110.40,110.40 0 1,0 0.01,0z"/>
+<circle cx="350.6" cy="306.3" r="2.17" fill="#4a7392"/>
+<circle cx="340.9" cy="321.3" r="2.17" fill="#4a7392"/>
+<circle cx="328.9" cy="334.4" r="2.17" fill="#2f5570"/>
+<circle cx="314.9" cy="345.4" r="2.17" fill="#2f5570"/>
+<circle cx="299.3" cy="354.0" r="2.17" fill="#1b3348"/>
+<circle cx="282.5" cy="359.8" r="2.17" fill="#1b3348"/>
+<circle cx="264.9" cy="362.7" r="2.17" fill="#1b3348"/>
+<circle cx="247.1" cy="362.7" r="2.17" fill="#1b3348"/>
+<circle cx="229.5" cy="359.8" r="2.17" fill="#1b3348"/>
+<circle cx="212.7" cy="354.0" r="2.17" fill="#1b3348"/>
+<circle cx="197.1" cy="345.4" r="2.17" fill="#2f5570"/>
+<circle cx="183.1" cy="334.4" r="2.17" fill="#2f5570"/>
+<circle cx="171.1" cy="321.3" r="2.17" fill="#4a7392"/>
+<circle cx="161.4" cy="306.3" r="2.17" fill="#4a7392"/></svg>
