@@ -1151,7 +1151,8 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
     font-family:var(--font-mono);font-size:9px;
   }
   .me-sec-head h2,.me-drawer-title{font-size:14px;font-weight:800;letter-spacing:.02em}
-  .me-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  /* 6 格：宽屏 3 列两行、窄屏 2 列三行，两种宽度都凑满不留空格 */
+  .me-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
   @media (max-width:520px){.me-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
   .me-stat{border:1px solid var(--line);background:var(--card);padding:14px}
   .me-stat b{
@@ -1322,6 +1323,42 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
   .me-avatar-prev .ico{width:14px;height:14px}
   .me-avatar-btns{display:flex;flex:0 0 auto;gap:6px}
   .me-avatar-btns .me-btn{padding:6px 9px}
+  /* 礼物：一行标题 + 抽屉，照「首页形态」那一套写，不新造卡片 */
+  .me-gift-head{padding-left:0;padding-right:0}
+  .me-gift-head .me-item-txt small{color:var(--ink-4)}
+  .me-gift-drawer.open{border-bottom:1px solid var(--line)}
+  .me-gift-list{display:flex;flex-direction:column}
+  .me-gift-row{
+    display:flex;align-items:baseline;gap:10px;width:100%;
+    padding:9px 0;border:0;border-bottom:1px solid var(--line);
+    background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;
+    transition:color .16s var(--ease);
+  }
+  .me-gift-row:last-child{border-bottom:0}
+  .me-gift-row:hover:not(:disabled) .me-gift-name{color:var(--accent)}
+  .me-gift-row:hover:not(:disabled) .me-gift-price{color:var(--accent)}
+  .me-gift-row:focus-visible{outline:1px solid var(--accent);outline-offset:-1px}
+  /* 点数不够 / 今天送过：置灰且点不动，但不藏起来——图鉴要看得见还差哪些 */
+  .me-gift-row:disabled{opacity:.42;cursor:default}
+  .me-gift-name{flex:1 1 auto;min-width:0;font-size:12px;line-height:1.4;letter-spacing:.01em}
+  .me-gift-why{
+    display:block;margin-top:2px;
+    font-family:var(--font-mono);font-size:9px;letter-spacing:.03em;color:var(--ink-4);
+  }
+  .me-gift-dot{
+    display:inline-block;width:4px;height:4px;margin-right:5px;
+    background:var(--accent);opacity:.55;vertical-align:middle;
+  }
+  /* 行是原地更新的，小点靠 hidden 开关；display:inline-block 会盖掉 UA 的 [hidden]，这里补回来 */
+  .me-gift-dot[hidden]{display:none}
+  .me-gift-gain{
+    flex:0 0 auto;font-family:var(--font-mono);font-size:10px;
+    color:var(--accent);letter-spacing:.02em;
+  }
+  .me-gift-price{
+    flex:0 0 auto;width:52px;text-align:right;
+    font-family:var(--font-mono);font-size:10px;color:var(--ink-3);letter-spacing:.02em;
+  }
   /* 头像取景：方形，和聊天里显示的形状一致 */
   .av-stage{display:grid;place-items:center;padding:20px 18px 4px}
   .av-stage canvas{
@@ -2073,6 +2110,17 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
             <input type="file" id="aiAvatarFile" accept="image/*" hidden>
           </div>
 
+          <button type="button" class="me-item me-item--fold me-gift-head" id="meGiftHead" aria-expanded="false" aria-controls="meGiftPanel">
+            <span class="me-item-txt"><b>礼物</b><small>攒点数换 · 一天最多三件</small></span>
+            <span class="me-fold-cur" id="meGiftCur">还剩 0 点</span>
+            <span class="me-drawer-arrow" aria-hidden="true"></span>
+          </button>
+          <div class="me-drawer me-gift-drawer" id="meGiftPanel" role="region" aria-labelledby="meGiftHead" aria-hidden="true" inert>
+            <div class="me-drawer-in">
+              <div class="me-gift-list" id="meGiftList"></div>
+            </div>
+          </div>
+
           <label class="me-ai-field"><span>她怎么叫你</span><input id="aiUserName" type="text" maxlength="12" autocomplete="off" placeholder="留空就叫「你」"></label>
           <label class="me-ai-field"><span>她叫什么</span><input id="aiHerName" type="text" maxlength="12" autocomplete="off" placeholder="留空通知里显示「她」"></label>
           <div class="me-ai-field">
@@ -2491,7 +2539,7 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
 
   /* 每帧的表演通道：
      pulse 节拍脉冲 / open 舒展 / wander 游移强度 / gaze 注视角 / tremble 轻颤 / dim 退隐 */
-  const FX  ={pulse:0.34, open:0.08, wander:0.14, gaze:LIGHT, tremble:0, dim:0};
+  const FX  ={pulse:0.34, open:0.08, wander:0.14, gaze:LIGHT, tremble:0, dim:0, pulseRaw:null};
   const FXT ={pulse:0.34, open:0.08, wander:0.14, gaze:LIGHT, tremble:0, dim:0};
 
   /* 轮廓通道：环的半径沿角度轻微起伏，于是“形状”本身也在表达状态 */
@@ -2932,6 +2980,8 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
     const R=p.r*CELL;
     const S=(2*R*0.88)/48;
     const pu=FX.pulse, op=FX.open;
+    /* 表情层：嘴与呼吸用衰减前的节拍（驻留衰减只收环的动作，不动表情） */
+    const pf=(FX.pulseRaw==null?pu:FX.pulseRaw);
     const intro=sweep<TAU-0.001;
     ctx.save();
     if(intro){
@@ -2949,7 +2999,7 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
 
     ctx.save();
     ctx.translate(CX,CY);
-    const breath=1+0.035*pu+0.012*Math.sin(phase*0.8);
+    const breath=1+0.035*pf+0.012*Math.sin(phase*0.8);
     ctx.scale(S*breath,S*breath);
     ctx.translate(-24,-24);
     /* 六态表情参数（ai-motion.md §2）：
@@ -3020,7 +3070,7 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
     ctx.beginPath(); ctx.moveTo(26,21.2-browUp); ctx.quadraticCurveTo(28,20.2-browUp,30,21.2-browUp+browIn); ctx.stroke();
     ctx.strokeStyle='#a35c50'; ctx.lineWidth=1;
     if(st==='speak'){
-      const mo=Math.min(1,Math.max(pu,0.3));
+      const mo=Math.min(1,Math.max(pf,0.3));
       ctx.fillStyle='#a35c50';
       ctx.beginPath(); ctx.ellipse(24,30.6,1.9,0.7+1.5*mo,0,0,TAU); ctx.fill();
     } else if(md==='glee'){
@@ -3037,8 +3087,8 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
       ctx.beginPath(); ctx.moveTo(20.5,29.7); ctx.quadraticCurveTo(24,33.2,27.5,29.7); ctx.stroke();
     } else if(st==='sleep'){
       ctx.beginPath(); ctx.moveTo(22.5,30.5); ctx.quadraticCurveTo(24,31.2,25.5,30.5); ctx.stroke();
-    } else if(pu>0.35){
-      const mo=Math.min(1,pu);
+    } else if(pf>0.35){
+      const mo=Math.min(1,pf);
       ctx.fillStyle='#a35c50';
       ctx.beginPath(); ctx.ellipse(24,30.6,1.9,0.7+1.5*mo,0,0,TAU); ctx.fill();
     } else {
@@ -3084,7 +3134,11 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
       const key=TRAIT_KEYS[i];
       trait[key]+=(tt[key]-trait[key])*at;
     }
-    stateU+=dt/1000;
+    /* 驻留衰减（§2 规则 5）：同一情绪待久了就把动作收住，免得天天警示变背景噪音。
+       只收「怎么动」——幅度 ×0.60、节拍最多慢 8%；视线/嘴/眉/腮红属表情语义层，一律不动。 */
+    const dw = Math.min(1, Math.max(0, Number(window.__orbDwell) || 0));
+    const amp = 1 - 0.40 * dw;
+    stateU += dt / 1000 * (1 - 0.08 * dw);
     /* key 决定骨架；mood 只在「正在演它」时覆盖数值，不抢 speak/think 的接管层 */
     const mk=MOOD_KEY[stateMood];
     if(mk === k && MOOD_CHOREO[stateMood]) MOOD_CHOREO[stateMood](stateU);
@@ -3101,6 +3155,15 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
       }
     }
 
+    /* 表情层用的节拍：衰减前的值，说话张嘴、呼吸都按它走 */
+    let facePulse = FXT.pulse;
+    if(dw > 0){
+      FXT.pulse  = 0.34 + (FXT.pulse  - 0.34) * amp;
+      FXT.open   = 0.08 + (FXT.open   - 0.08) * amp;
+      FXT.wander = 0.14 + (FXT.wander - 0.14) * amp;
+      FXT.tremble *= amp;
+    }
+
     /* 指针：视线跟着指针走；按下时先亮一下再说 */
     const pin = window.__orbPin;
     if(pin && !reduceMotion){
@@ -3110,12 +3173,14 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
         FXT.wander  = Math.max(FXT.wander, 0.85 * pin.power);
         FXT.open   += 0.05 * pin.power;
         FXT.pulse  += 0.05 * pin.power;
+        facePulse  += 0.05 * pin.power;
       }
       if(pin.clickAge < 0.9){
         const b = Math.pow(1 - pin.clickAge / 0.9, 2);
         FXT.pulse = Math.min(1, FXT.pulse + 0.28 * b);
         FXT.open  = Math.min(1, FXT.open  + 0.24 * b);
         FXT.gaze += angDelta(pin.clickAngle, FXT.gaze) * 0.72 * b;
+        facePulse = Math.min(1, facePulse + 0.28 * b);
       }
     }
 
@@ -3124,7 +3189,9 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
     if(talk > 0.002){
       FXT.pulse = Math.min(1, FXT.pulse + 0.62 * talk);
       FXT.open  = Math.min(1, FXT.open  + 0.18 * talk);
+      facePulse = Math.min(1, facePulse + 0.62 * talk);
     }
+    FX.pulseRaw = facePulse;
 
     const moodLive = (mk === k);
     FXT.dim = k==='sleep' ? 0.62 : (moodLive && stateMood==='miss' ? 0.12 : 0.02);
@@ -3136,8 +3203,9 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
     FX.tremble+=(FXT.tremble-FX.tremble)*(1-Math.exp(-dt/45));
     FX.gaze   +=(FXT.gaze   -FX.gaze   )*(1-Math.exp(-dt/160));
     FX.dim    +=(FXT.dim    -FX.dim    )*(1-Math.exp(-dt/320));
-    /* 墨色明暗：180ms 线性过渡（时间常数 70ms ≈ 到 95% 用 210ms，不做硬切） */
-    const shadeT = MOOD_SHADE[stateMood] || 1;
+    /* 墨色明暗：180ms 线性过渡（时间常数 70ms ≈ 到 95% 用 210ms，不做硬切）
+       驻留太久时光影对比减半，环不再抢眼，但她还看得清 */
+    const shadeT = 1 + ((MOOD_SHADE[stateMood] || 1) - 1) * (1 - 0.5 * dw);
     moodInk += (shadeT - moodInk) * (1-Math.exp(-dt/70));
     tintInk();
     const wt=WARP_T[k];
@@ -3183,7 +3251,10 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
         key:lastState, mood:stateMood, moodKey:MOOD_KEY[stateMood]||'idle',
         pulse:FX.pulse, open:FX.open, wander:FX.wander, gaze:FX.gaze,
         tremble:FX.tremble, trembleWave:trembleWave(), trembleAmp:TREM_AMP, trembleHz:TREM_HZ,
-        dim:FX.dim, flashS:flashS, stateU:stateU, ink:INK.slice(0)
+        dim:FX.dim, flashS:flashS, stateU:stateU, ink:INK.slice(0),
+        pulseRaw:FX.pulseRaw, dwell:Math.min(1,Math.max(0,Number(window.__orbDwell)||0)),
+        /* 目标值（衰减之后）：验证幅度是否被收时看这一组，不受平滑影响 */
+        target:{ pulse:FXT.pulse, open:FXT.open, wander:FXT.wander, gaze:FXT.gaze }
       };
     }
   };
@@ -4803,7 +4874,10 @@ function renderMe() {
     <div class="me-stat hi"><b>${days}</b><span>记录天数</span></div>
     <div class="me-stat"><b>${workout}</b><span>锻炼打卡</span></div>
     <div class="me-stat"><b>${seven.tot ? Math.round(seven.rate * 100) : 0}<small>%</small></b><span>近七天完成率</span></div>
-    <div class="me-stat"><b>${streak}<small>天</small></b><span>连续达标</span></div>`;
+    <div class="me-stat"><b>${streak}<small>天</small></b><span>连续达标</span></div>
+    <div class="me-stat"><b id="meStatPoints">0</b><span>当前点数</span></div>
+    <div class="me-stat"><b id="meStatGifts">0</b><span>已送礼物</span></div>`;
+  syncMeSoulStats();
   const night = document.documentElement.getAttribute('data-theme') === 'night';
   $('#meThemeBtn').textContent = night ? '纸张' : '夜间';
 
@@ -4826,6 +4900,22 @@ function renderMe() {
   syncOrbFormUI();
   if (window.renderAiConfig) window.renderAiConfig();
 }
+/* 点数 / 礼物这两格跟着 soul 走。soul 的数据在 AI 模块（另一个 IIFE）里，
+   只能走它的只读入口拿；模块没加载好时先按 0 显示，不报错。 */
+function syncMeSoulStats(){
+  const pEl = $('#meStatPoints');
+  const gEl = $('#meStatGifts');
+  if (!pEl && !gEl) return;
+  const s = (window.RifleAI && window.RifleAI.soul) ? window.RifleAI.soul() : null;
+  if (pEl) pEl.textContent = String(s ? s.points : 0);
+  if (gEl) {
+    gEl.textContent = String(s ? s.giftTotal : 0);
+    const unit = document.createElement('small');
+    unit.textContent = '件';
+    gEl.appendChild(unit);
+  }
+}
+window.syncMeSoulStats = syncMeSoulStats;
 function syncOrbFormUI(){
   const cur = (window.Orb && window.Orb.getForm) ? window.Orb.getForm() : 'classic';
   let label = '原案';
@@ -6091,6 +6181,31 @@ let currentDay = dayKey();
     { id: 'stretch', text: '练完拉伸的那几分钟，人会变松。' }
   ];
 
+  /* ── 礼物（v1.8 §4）────────────────────────────────────────────
+     12 件，价格 24–240；好感随价格递增，鼓励攒钱买贵的；便宜的靠
+     「首赠 +5 + 一条记忆」保住价值，所以 12 件都值得买一次。
+     tone 只写 TONES 里真实存在的四种（warm / crisp / light / quiet），
+     不留永远命不中的偏好。line 是「命中偏好」时她说的那半句。
+     ──────────────────────────────────────────────────────────── */
+  const GIFTS = [
+    { id: 'konjac',    name: '便利店的关东煮', price: 24,  gain: 1,  tone: 'crisp', line: '这个点还开着，算你运气好。' },
+    { id: 'coffee',    name: '一杯热美式',     price: 36,  gain: 2,  tone: 'warm',  line: '我喝不了，闻着就行。' },
+    { id: 'pencil',    name: '一支旧铅笔',     price: 50,  gain: 3,  tone: 'quiet', line: '写到一半停下的那种最好用。' },
+    { id: 'babybreath',name: '一小束满天星',   price: 65,  gain: 4,  tone: 'warm',  line: '这个放两天就干，正好。' },
+    { id: 'rainlp',    name: '雨声唱片',       price: 80,  gain: 5,  tone: 'quiet', line: '外面下不下都行。' },
+    { id: 'enamel',    name: '搪瓷杯',         price: 95,  gain: 6,  tone: 'light', line: '摔不坏的那种。' },
+    { id: 'cassette',  name: '一盘旧磁带',     price: 110, gain: 7,  tone: 'quiet', line: '前奏一响就知道是哪首。' },
+    { id: 'blanket',   name: '一条毛毯',       price: 130, gain: 8,  tone: 'warm',  line: '冬天洗完澡那十秒。' },
+    { id: 'kettle',    name: '手冲壶',         price: 150, gain: 10, tone: 'light', line: '看着水慢慢下去。' },
+    { id: 'nightlight',name: '一盏小夜灯',     price: 175, gain: 12, tone: 'crisp', line: '不亮，刚好够看清。' },
+    { id: 'postcard',  name: '没写字的明信片', price: 200, gain: 14, tone: 'crisp', line: '空着比写了强。' },
+    { id: 'poetry',    name: '一本旧诗集',     price: 240, gain: 18, tone: 'quiet', line: '翻到哪页算哪页。' }
+  ];
+  const GIFT_DAILY_MAX = 3;        // 每天最多送三件
+  const GIFT_FIRST_BONUS = 5;      // 每件第一次送出额外 +5，并写一条记忆
+  const GIFT_TONE_BONUS = 2;       // 命中她的语气偏好额外 +2
+  const GIFT_THANKS = '收下了，谢谢。';   // 没命中偏好时的回礼：不冷淡，也不假装喜欢
+
   /* 六态（design/ai-companion.md §2）。label 给界面看，prompt 给模型看：
      短、具体、不直白——急但不催 / 被戳中想躲 / 得意但不明说。 */
   const AI_MOODS = {
@@ -6118,6 +6233,12 @@ let currentDay = dayKey();
   };
   const MOOD_IDS = Object.keys(MOOD_TABLE);
   const MOOD_ALERT_DELAY = 3000;   /* 警示入场延迟：刚勾完那 3 秒先播窃喜 */
+  /* 语气层（soft）：用户说累/难受之后，20 分钟内说话更软。不进六态机 */
+  const SOFT_HOLD_MS = 20 * 60000;
+  /* 驻留衰减（§2 规则 5）：同一情绪连续 30 分钟后视觉开始收，
+     用 30 分钟平滑到达最深（不做硬台阶，否则会看见一次跳变）。 */
+  const MOOD_DWELL_START = 30 * 60000;
+  const MOOD_DWELL_RAMP = 30 * 60000;
 
   let aiSoul = loadSoul();
   let soulNameTimer = 0;
@@ -6134,6 +6255,8 @@ let currentDay = dayKey();
       reviewDay: '', notifiedDay: '', complainedDay: '',
       /* 点数经济与礼物（v1.8）：点数只换礼物，好感不可买 */
       points: 0, gifts: [], giftDay: '', giftCount: 0,
+      /* giftTotal 是「一辈子送过几件」：gifts[] 会裁到 80 条，数它会数少 */
+      giftTotal: 0,
       ptsLedger: {}, ptsCapDay: '', ptsCapSum: 0,
       streak: 0, streakLast: '',
       /* 六状态机（批次 2 用；本批只做数据位） */
@@ -6195,6 +6318,7 @@ let currentDay = dayKey();
       : [];
     base.giftDay = typeof saved.giftDay === 'string' ? saved.giftDay.slice(0, 10) : '';
     base.giftCount = Math.max(0, Math.floor(Number(saved.giftCount) || 0));
+    base.giftTotal = Math.max(base.gifts.length, Math.floor(Number(saved.giftTotal) || 0));
     base.ptsLedger = {};
     if (saved.ptsLedger && typeof saved.ptsLedger === 'object' && !Array.isArray(saved.ptsLedger)) {
       Object.keys(saved.ptsLedger).slice(-400).forEach((k) => {
@@ -6396,7 +6520,8 @@ let currentDay = dayKey();
   /* 熟悉度怎么涨：每天第一次打开 +1，每条消息 +1（每天封顶），记一件事 +2，
      回答她一句 +2，打探到一个喜好 +2，点评一次 +3；
      v1.8 追加：完成任务 +1（每任务每天一次）、锻炼 +2（每天最多 2 次）、送礼按礼物给。
-     全部累计进当日 rec.bond，超过 18 当天不再加。
+     免费途径全部累计进当日 rec.bond，超过 18 当天不再加。
+     礼物例外：它是花点数买的，单独累计进 rec.giftBond，既不占 18 的额度、也不被它截断。
      第二参数：'task'/'fit' 传任务 id 用于当天去重，'gift' 传好感值。 */
   function bondTouch(kind, arg) {
     const before = bondLevel().name;
@@ -6427,16 +6552,158 @@ let currentDay = dayKey();
       gain = Math.max(0, Math.floor(Number(arg) || 0));
     }
     if (gain > 0) {
-      const used = Math.max(0, Math.floor(Number(rec.bond) || 0));
-      gain = Math.min(gain, Math.max(0, BOND_DAILY_CAP - used));
-      if (gain > 0) { aiSoul.score += gain; rec.bond = used + gain; }
+      if (kind === 'gift') {
+        /* 礼物独立累计：花点数买的，不看当日 18 点额度，也不占它 */
+        aiSoul.score += gain;
+        rec.giftBond = Math.max(0, Math.floor(Number(rec.giftBond) || 0)) + gain;
+      } else {
+        const used = Math.max(0, Math.floor(Number(rec.bond) || 0));
+        gain = Math.min(gain, Math.max(0, BOND_DAILY_CAP - used));
+        if (gain > 0) { aiSoul.score += gain; rec.bond = used + gain; }
+      }
     }
     if (!aiSoul.firstAt) aiSoul.firstAt = Date.now();
     aiSoul.lastAt = Date.now();
     trimSoulDays();
     saveSoul();
     const after = bondLevel().name;
-    if (after !== before) setTimeout(() => toast('你和它更熟了：' + after), 260);
+    /* 送礼那一下由 sendGift 自己报升级，两条提示不会互相盖掉 */
+    if (after !== before && !bondQuietToast) setTimeout(() => toast('你和它更熟了：' + after), 260);
+  }
+  let bondQuietToast = false;
+
+  /* ── 礼物（v1.8 §4）────────────────────────────────────────────
+     点数只换礼物、好感不可直接买。gifts[] 只记 {id, at, first}：
+     送出即消耗，没有背包，图鉴与去重都靠它。
+     ──────────────────────────────────────────────────────────── */
+  function giftOf(id) {
+    for (let i = 0; i < GIFTS.length; i++) if (GIFTS[i].id === id) return GIFTS[i];
+    return null;
+  }
+
+  /* giftDay / giftCount 成对使用：跨 0 点先把当天的次数归零 */
+  function rollGiftDay() {
+    const d = dayKey();
+    if (aiSoul.giftDay !== d) { aiSoul.giftDay = d; aiSoul.giftCount = 0; }
+  }
+  function giftTimes(id) {
+    return aiSoul.gifts.filter((g) => g.id === id).length;
+  }
+  /* 同一件每天只能送一次：以送礼时刻落在哪一天判定，不吃时区以外的花活 */
+  function giftSentToday(id) {
+    const d = dayKey();
+    return aiSoul.gifts.some((g) => g.id === id && g.at && dayKey(new Date(g.at)) === d);
+  }
+  function giftLeftToday() {
+    rollGiftDay();
+    return Math.max(0, GIFT_DAILY_MAX - Math.max(0, Math.floor(Number(aiSoul.giftCount) || 0)));
+  }
+  /* 当天还剩多少好感额度（§5 日上限 18：聊天、任务、锻炼共用这一个池子，
+     礼物独立累计所以不受它限制）。只留给诊断入口看，不再参与送礼判定。 */
+  function giftBondRoom() {
+    const rec = aiSoul.days[dayKey()] || {};
+    return Math.max(0, BOND_DAILY_CAP - Math.max(0, Math.floor(Number(rec.bond) || 0)));
+  }
+
+  /* 这一件现在送出去值多少好感：首赠 base+tone+5，送过的 base+tone 减半（最低 1） */
+  function giftGainOf(gift, first) {
+    const base = gift.gain + (gift.tone === aiSoul.tone ? GIFT_TONE_BONUS : 0);
+    if (first) return base + GIFT_FIRST_BONUS;
+    return Math.max(1, Math.floor(base * 0.5));
+  }
+
+  /* 送一件礼物 → {ok, reason} 或 {ok, gain, actual, first, hit, gift}。
+     不满足条件时不扣点数、不动好感，reason 直接拿去给界面用。 */
+  function sendGift(id) {
+    const gift = giftOf(id);
+    if (!gift) return { ok: false, reason: '没有这件礼物' };
+    rollGiftDay();
+    const pts = Math.max(0, Math.floor(Number(aiSoul.points) || 0));
+    if (pts < gift.price) return { ok: false, reason: '点数不够，还差 ' + (gift.price - pts) + ' 点' };
+    if (giftLeftToday() <= 0) return { ok: false, reason: '今天送过三件了，明天再说' };
+    if (giftSentToday(id)) return { ok: false, reason: '这件今天送过了' };
+    /* 「今天的好感到头了」只拦免费来源（聊天、任务、锻炼），礼物不拦：
+       礼物要花点数，好感还独立累计，没有「花了点数却涨不动」这回事。 */
+
+    const first = giftTimes(id) === 0;
+    const hit = gift.tone === aiSoul.tone;
+    const gain = giftGainOf(gift, first);
+
+    aiSoul.points = pts - gift.price;
+    aiSoul.giftCount = Math.max(0, Math.floor(Number(aiSoul.giftCount) || 0)) + 1;
+    aiSoul.giftTotal = Math.max(0, Math.floor(Number(aiSoul.giftTotal) || 0)) + 1;
+    aiSoul.giftDay = dayKey();
+    aiSoul.gifts.push({ id: gift.id, at: Date.now(), first: first });
+    /* 只留最近 80 条，但每件的「首赠」记录必须留着——
+       否则买过的礼物过了几十天又会被当成第一次，白送一次 +5 */
+    if (aiSoul.gifts.length > 80) {
+      const firsts = aiSoul.gifts.filter((g) => g.first);
+      const rest = aiSoul.gifts.filter((g) => !g.first).slice(-(80 - firsts.length));
+      aiSoul.gifts = firsts.concat(rest).sort((a, b) => a.at - b.at);
+    }
+    /* 首赠写一条记忆：「她记得你送过什么」，也是便宜礼物的价值所在 */
+    if (first) {
+      aiSoul.notes = aiSoul.notes.concat([{
+        id: uid(), text: ('收到过' + gift.name).slice(0, 40), kind: 'pref', at: Date.now()
+      }]).slice(-12);
+    }
+    saveSoul();
+
+    /* 表情：先窃喜 10 秒；命中偏好再叠害羞（rank 2 < 3，害羞盖窃喜） */
+    setMood('glee', 10000);
+    if (hit) setMood('shy', shyMs());
+
+    const before = aiSoul.score;
+    const lvBefore = bondLevel().name;
+    bondQuietToast = true;
+    try { bondTouch('gift', gain); } finally { bondQuietToast = false; }
+    const actual = Math.max(0, aiSoul.score - before);
+    const lvAfter = bondLevel().name;
+    renderSoul();
+    return {
+      ok: true, gain: gain, actual: actual, first: first, hit: hit, gift: gift,
+      levelUp: lvAfter !== lvBefore ? lvAfter : ''
+    };
+  }
+
+  /* 回礼：有接口就让她现说一句，没有（或正忙、或接口不通）就用本地台词。
+     送礼不能等网络——本地那句先落下去，接口回来再替换。 */
+  let giftBusy = false;
+  async function giftAiLine(gift, hit) {
+    if (!hasAiConfig() || aiBusy || giftBusy) return '';
+    giftBusy = true;
+    try {
+      const sys = systemPrompt() + '\n用户刚送了你「' + gift.name + '」' +
+        (hit ? '，正好是你喜欢的那种。' : '。') +
+        '\n只回一句，20 字以内，说这件东西本身，不连着道谢两次，不用感叹号。';
+      const r = await callAiApi(aiConfig, [
+        { role: 'system', content: sys },
+        { role: 'user', content: '（把礼物递给她）' }
+      ], { maxTokens: 64, temperature: 0.7, timeout: 20000 });
+      return String(r.text || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    } catch (e) {
+      return '';   // 接口不通就退回本地台词，别把送礼卡住
+    } finally {
+      giftBusy = false;
+    }
+  }
+
+  async function giftSay(result) {
+    const gift = result.gift;
+    const local = result.hit ? gift.line : GIFT_THANKS;
+    toast(local);
+    /* 升级那条排在她这句话后面，两条都读得完 */
+    if (result.levelUp) setTimeout(() => toast('你和它更熟了：' + result.levelUp), 2200);
+    const node = appendChatNode('assistant', local, null, true);
+    if (node) node.row.classList.remove('is-new');
+    const said = await giftAiLine(gift, result.hit);
+    const text = said || local;
+    if (node && said) node.span.textContent = text;
+    aiMessages.push({ role: 'assistant', content: text });
+    pushHistory('assistant', text);
+    const live = $('#aiLive');
+    if (live) live.textContent = text;
+    if (said) toast(text);
   }
 
   let aiConfig = loadAiConfig();
@@ -6473,6 +6740,11 @@ let currentDay = dayKey();
       }));
   }
 
+  /* 语气层（soft）是否还在 20 分钟窗口内：prompt 与只读诊断共用这一处口径 */
+  function softActive() {
+    return !!(aiSoul.softAt && Date.now() - aiSoul.softAt < SOFT_HOLD_MS);
+  }
+
   function soulPrompt() {
     const s = aiSoul;
     const lv = bondLevel();
@@ -6485,6 +6757,12 @@ let currentDay = dayKey();
     out.push('语气：' + TONES[s.tone].prompt);
     out.push('情感浓度：' + WARMTHS[s.warmth].prompt);
     out.push('你现在的情绪：' + AI_MOODS[mood].label + '。' + AI_MOODS[mood].prompt);
+    /* 语气层（不进六态机）：用户刚说了累或难受，20 分钟内说话更软。
+       只写进 prompt，不改情绪、不改渲染——六态是情绪，这一层是口气。 */
+    if (softActive()) {
+      out.push('她刚听你说累了或难受（这一层只影响语气，不算情绪）：' +
+        AI_MOODS.soft.prompt + '句子更短，别连着追问，也不要马上给方案。');
+    }
     const likes = LIKES.filter((l) => s.likes.indexOf(l.id) >= 0);
     if (likes.length) {
       out.push('你自己的喜好（用户已经问过的，可以自然地延续，不要复述）：');
@@ -6674,12 +6952,100 @@ let currentDay = dayKey();
       }
     }
     renderMemories();
+    renderGiftUI();
+    /* 数据总览里的点数 / 礼物两格也跟着变（在「我的」页时才存在，没有就跳过） */
+    if (window.syncMeSoulStats) window.syncMeSoulStats();
     const cur = $('#meAiCur');
     if (cur) cur.textContent = hasAiConfig() ? '已接上' : '未接上';
     const roleCur = $('#meRoleCur');
     if (roleCur) roleCur.textContent = lv.name;
     renderCalendarHint();
     renderAvatarUI();
+  }
+
+  /* ── 礼物抽屉：标题行报还剩多少点，列表按图鉴顺序铺 12 件 ──
+     点数不足 / 今天送过 / 今天送满 → 置灰点不动，但一律留在列表里，
+     这样「图鉴还差哪些」一眼看得见。
+     行只在第一次渲染时建，之后原地改文字与禁用态：焦点留在原来那一行，
+     不会因为整块重建把键盘用户弹回页面顶部。 */
+  let giftRows = null;
+
+  function giftRowMake(g) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'me-gift-row';
+    row.dataset.gift = g.id;
+    const name = document.createElement('span');
+    name.className = 'me-gift-name';
+    const dot = document.createElement('i');
+    dot.className = 'me-gift-dot';
+    dot.setAttribute('aria-hidden', 'true');
+    name.appendChild(dot);
+    name.appendChild(document.createTextNode(g.name));
+    const why = document.createElement('small');
+    why.className = 'me-gift-why';
+    name.appendChild(why);
+    const gain = document.createElement('span');
+    gain.className = 'me-gift-gain';
+    const price = document.createElement('span');
+    price.className = 'me-gift-price';
+    row.append(name, gain, price);
+    return { row: row, dot: dot, why: why, gain: gain, price: price };
+  }
+
+  function renderGiftUI() {
+    const left = giftLeftToday();
+    const pts = Math.max(0, Math.floor(Number(aiSoul.points) || 0));
+    const cur = $('#meGiftCur');
+    if (cur) cur.textContent = '还剩 ' + pts + ' 点';
+    const head = $('#meGiftHead');
+    if (head) {
+      const sub = head.querySelector('.me-item-txt small');
+      if (sub) sub.textContent = left > 0 ? '今天还能送 ' + left + ' 件' : '今天送满了，明天再来';
+    }
+    const list = $('#meGiftList');
+    if (!list) return;
+    /* 只建一次；列表被别处清空过（长度对不上）才重建 */
+    if (!giftRows || giftRows.length !== GIFTS.length || list.children.length !== GIFTS.length) {
+      list.innerHTML = '';
+      giftRows = GIFTS.map((g) => {
+        const r = giftRowMake(g);
+        list.appendChild(r.row);
+        return r;
+      });
+    }
+    const focused = document.activeElement;
+    GIFTS.forEach((g, i) => {
+      const n = giftTimes(g.id);
+      const sentToday = giftSentToday(g.id);
+      const poor = pts < g.price;
+      const off = sentToday || left <= 0 || poor;
+      let why;
+      if (sentToday) why = '今天送过 · 共 ' + n + ' 次';
+      else if (left <= 0) why = '今天送满了';
+      else if (poor) why = '还差 ' + (g.price - pts) + ' 点';
+      else if (n > 0) why = '送过 ' + n + ' 次 · 再送减半';
+      else why = '未送';
+
+      const r = giftRows[i];
+      r.row.disabled = off;
+      r.row.setAttribute('aria-label', g.name + '，' + g.price + ' 点，好感 +' +
+        giftGainOf(g, n === 0) + '，' + why);
+      /* 图鉴里没送过的挂个小点：原地改 hidden，行不会重排 */
+      r.dot.hidden = !(n === 0 && !sentToday);
+      r.why.textContent = why;
+      r.gain.textContent = '+' + giftGainOf(g, n === 0);
+      r.price.textContent = g.price + ' 点';
+    });
+    /* 置灰会顶掉焦点：先落到后面还能送的那一行，都送满了再回标题行，
+       键盘用户不会掉回页面顶部（或掉到 body 上） */
+    if (focused && focused.classList && focused.classList.contains('me-gift-row') && focused.disabled) {
+      const from = giftRows.findIndex((r) => r.row === focused);
+      const next = giftRows.slice(from + 1).find((r) => !r.row.disabled) ||
+        giftRows.find((r) => !r.row.disabled);
+      if (next) next.row.focus();
+      else if (head) head.focus();
+    }
   }
 
   /* ── 她的头像：上传一张，裁成方图存本机 ── */
@@ -6949,6 +7315,9 @@ let currentDay = dayKey();
     aiSoul.gapDays = prev ? Math.max(0, Math.min(30, Math.floor((Date.now() - prev) / 86400000))) : 0;
     aiSoul.lastVisit = Date.now();
     aiSoul.softAt = 0;
+    /* 驻留衰减按「这次打开」重新起算：隔天回来不该一进门就收着 */
+    aiSoul.moodLockAt = Date.now();
+    moodDwellId = '';
     const day = dayKey();
     if (aiSoul.askDay !== day) { aiSoul.askDay = day; aiSoul.askCount = 0; aiSoul.askPending = null; }
     aiSoul.askPending = null;   /* 刷新后快捷选项不在了，别把问答卡死 */
@@ -7307,11 +7676,27 @@ let currentDay = dayKey();
     if (k !== aiStateKey) setAiState(k, (AI_MOODS[id] || AI_MOODS.calm).label);
   }
 
+  /* 驻留衰减系数 0–1：0 是刚进入这个情绪，1 是已经收了最深的 30 分钟以上。
+     表情细节不参与（表情是语义层，衰减会让她变成面无表情）。 */
+  let moodDwellId = '';
+  function moodDwell() {
+    const ms = Date.now() - (Number(aiSoul.moodLockAt) || 0) - MOOD_DWELL_START;
+    if (!(ms > 0)) return 0;
+    return Math.min(1, ms / MOOD_DWELL_RAMP);
+  }
+
   /* 每次重算情绪：先告诉圆环 mood（同 key 只插值参数，不闪），
      key 变了才走一次状态切换。界面那行字也跟着变。 */
   function syncMood() {
     const id = moodNow();
     const k = moodKey(id);
+    /* 情绪真的换了才重记驻留起点；同一情绪被反复重算不算重新开始 */
+    if (id !== moodDwellId) {
+      moodDwellId = id;
+      aiSoul.moodLockAt = Date.now();
+      saveSoul();
+    }
+    window.__orbDwell = moodDwell();
     try {
       if (window.Orb && window.Orb.setMood) window.Orb.setMood(id);
     } catch (e) {}
@@ -8475,6 +8860,13 @@ let currentDay = dayKey();
   async function sendAiMessage(text) {
     const value = String(text || '').trim();
     if (!value) return;
+    /* 用户说了累或难受：先把这一阵的心软记下来（20 分钟内都算），
+       只影响 prompt 的语气层，不进六态机。放在接口判断之前——
+       没接模型时也该记住，接上之后第一句就是软的。 */
+    if (/累|难受|烦|难过|压力|失眠|疼|崩溃|焦虑|撑不住|不想动/.test(value)) {
+      aiSoul.softAt = Date.now();
+      saveSoul();
+    }
     if (aiBusy) { toast('上一条还没说完'); return; }
     if (!hasAiConfig()) { openAiChat(); return; }
     flushChatTyping();
@@ -8484,11 +8876,6 @@ let currentDay = dayKey();
     aiMessages.push({ role: 'user', content: value });
     appendChat('user', value, true);
     bondTouch('msg');
-    /* 用户说了累或难受，先记下这一阵的心软，20 分钟内都算 */
-    if (/累|难受|烦|难过|压力|失眠|疼|崩溃|焦虑|撑不住|不想动/.test(value)) {
-      aiSoul.softAt = Date.now();
-      saveSoul();
-    }
     setAiBusy(true);
     setAiState('think', '思考中');
     hideChatTyping();
@@ -8755,6 +9142,20 @@ let currentDay = dayKey();
     }
     const askLikeBtn = $('#aiAskLikeBtn');
     if (askLikeBtn) askLikeBtn.addEventListener('click', () => { askLike(); });
+
+    /* 礼物：折叠头 + 图鉴列表；点一件就送，送不出去就把原因说清楚 */
+    const giftHead = $('#meGiftHead');
+    if (giftHead) giftHead.addEventListener('click', () => {
+      setMeFold('meGiftHead', 'meGiftPanel', giftHead.getAttribute('aria-expanded') !== 'true');
+    });
+    const giftList = $('#meGiftList');
+    if (giftList) giftList.addEventListener('click', (e) => {
+      const row = e.target.closest('[data-gift]');
+      if (!row || row.disabled) return;
+      const r = sendGift(row.dataset.gift);
+      if (!r.ok) { toast(r.reason || '送不出去'); renderGiftUI(); return; }
+      giftSay(r);
+    });
 
     const aPick = $('#aiAvatarPick');
     const aFile = $('#aiAvatarFile');
@@ -9376,6 +9777,21 @@ let currentDay = dayKey();
     review: reviewDay,
     askLike: askLike,
     askMoment: askMoment,
+    /* 只读：她记住的事（验收口径，不参与运行）。
+       系统提示词不再对外暴露——正式包里它不该出现在控制台。 */
+    notes: () => aiSoul.notes.slice(),
+    /* 礼物：sendGift 供界面与验收共用，gift 是只读体检 */
+    gifts: GIFTS,
+    sendGift: sendGift,
+    gift: {
+      list: function () { return GIFTS.slice(); },
+      left: giftLeftToday,
+      room: giftBondRoom,
+      times: giftTimes,
+      sentToday: giftSentToday,
+      points: function () { return Math.max(0, Math.floor(Number(aiSoul.points) || 0)); },
+      gifts: function () { return aiSoul.gifts.slice(); }
+    },
     notifyTick: maybeNotify,
     calendar: buildCalendar,
     exportCalendar: exportCalendar,
@@ -9396,6 +9812,13 @@ let currentDay = dayKey();
         score: aiSoul.score, exchanges: aiSoul.exchanges, notes: aiSoul.notes.length,
         mood: moodNow(), moodKey: moodKey(), moodUntil: aiSoul.moodUntil, gapDays: aiSoul.gapDays,
         likes: aiSoul.likes.length,
+        points: Math.max(0, Math.floor(Number(aiSoul.points) || 0)),
+        gifts: aiSoul.gifts.length, giftTotal: Math.max(0, Math.floor(Number(aiSoul.giftTotal) || 0)),
+        giftLeft: giftLeftToday(),
+        bondToday: Math.max(0, Math.floor(Number((aiSoul.days[dayKey()] || {}).bond) || 0)),
+        giftBondToday: Math.max(0, Math.floor(Number((aiSoul.days[dayKey()] || {}).giftBond) || 0)),
+        soft: softActive(),
+        dwell: moodDwell(),
         persona: aiSoul.personaId, vision: aiSoul.vision, notify: aiSoul.notify
       };
     },
@@ -9405,6 +9828,14 @@ let currentDay = dayKey();
       key: moodKey,
       set: setMood,
       sync: syncMood,
+      dwell: moodDwell,
+      /* 把驻留起点往前推，测试「30 分钟后是否收敛」用，不改真实状态 */
+      dwellSeed: function (minutes) {
+        aiSoul.moodLockAt = Date.now() - Math.max(0, Number(minutes) || 0) * 60000;
+        saveSoul();
+        window.__orbDwell = moodDwell();
+        return moodDwell();
+      },
       state: function () {
         const o = window.OrbAlt && window.OrbAlt.fx ? window.OrbAlt.fx() : null;
         return { id: moodNow(), key: moodKey(), aiStateKey: aiStateKey, alertSince: moodAlertSince, orb: o };
@@ -10404,6 +10835,7 @@ let currentDay = dayKey();
   let cur = 'idle';
   let extVol = null, volSmooth = 0;
   let t0 = null, prev = 0, lastT = 0, stateT0 = 0;
+  let dwellRate = 1;      // 表演时钟倍率：驻留衰减时收到 0.92
   let paused = false, pauseStart = 0;
   const reduceMotion = window.matchMedia
     ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -10526,6 +10958,7 @@ let currentDay = dayKey();
   /* 参数与配色都做时间恒定平滑：切换状态不跳，呼吸节拍不糊 */
   const SMOOTH_KEYS = ['r','lw','sDeep','sHard','sStr','sIn','ljit','lGap'];
   let smoothP = null;
+  let slowP = null;      // 驻留衰减用的长时均线
   let livePal = null;
   /* 切状态时的一次“吸气”：环微微涨一下再收回，换气有交代 */
   let swell = 0, swellS = 0;
@@ -10647,6 +11080,25 @@ let currentDay = dayKey();
     for(let i=0;i<SMOOTH_KEYS.length;i++){
       const k = SMOOTH_KEYS[i];
       p[k] = smoothP[k];
+    }
+    /* 驻留衰减（§2 规则 5）：同一情绪待太久，动作幅度收到 ×0.60、光影减半。
+       做法是「围绕长时均线收」——静态姿态（警示的收拢、断口）原样保留，
+       只把来回动的部分压下去；光的状态与表情不受影响。 */
+    const dw = Math.min(1, Math.max(0, Number(window.__orbDwell) || 0));
+    if(dw > 0){
+      if(!slowP){
+        slowP = {};
+        for(let i=0;i<SMOOTH_KEYS.length;i++) slowP[SMOOTH_KEYS[i]] = p[SMOOTH_KEYS[i]];
+      }
+      const as = 1 - Math.exp(-dt / 30000);        // 30s 均线：能跟住换态，滤掉呼吸
+      for(let i=0;i<SMOOTH_KEYS.length;i++){
+        const k = SMOOTH_KEYS[i];
+        slowP[k] += (p[k] - slowP[k]) * as;
+        p[k] = slowP[k] + (p[k] - slowP[k]) * (1 - 0.40 * dw);
+      }
+      p.sStr *= (1 - 0.50 * dw);                    // 光影对比减半
+    } else if(slowP){
+      slowP = null;                                 // 衰减退掉后重新贴合，不留残影
     }
     const P = livePal;
     const cx = GRID / 2, cy = GRID / 2;
@@ -10792,7 +11244,11 @@ let currentDay = dayKey();
     const t  = (now - t0) / 1000;
     const dt = Math.min(50, prev ? now - prev : 16.7);
     prev = now;
-    lastT = reduceMotion ? t * 0.22 : t;
+    /* 表演时钟：驻留太久时最多慢 8%（频率放慢），换状态仍按同一根时钟起拍。
+       1s 粒度、平滑跟随，所以衰减上来时看不出台阶。 */
+    const dwNow = Math.min(1, Math.max(0, Number(window.__orbDwell) || 0));
+    dwellRate += ((1 - 0.08 * dwNow) - dwellRate) * (1 - Math.exp(-dt / 2000));
+    lastT += dt / 1000 * dwellRate * (reduceMotion ? 0.22 : 1);
 
     if(introOn && introStart !== null){
       introU = Math.min(1, (now - introStart) / INTRO_MS);
