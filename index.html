@@ -1525,6 +1525,21 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
     transition:border-color .18s var(--ease);
   }
   .ai-chat-form:focus-within{border-color:var(--accent)}
+  .chat-gift-btn{
+    flex:0 0 auto;height:26px;padding:0 8px;
+    border:1px solid var(--line-2);background:transparent;
+    font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;
+    color:var(--ink-3);white-space:nowrap;
+    transition:border-color .16s var(--ease),color .16s var(--ease);
+  }
+  .chat-gift-btn:hover,.chat-gift-btn:focus-visible{border-color:var(--accent);color:var(--accent)}
+  .gift-sheet-meta{
+    flex:0 0 auto;margin-left:auto;font-family:var(--font-mono);
+    font-size:10px;color:var(--accent);letter-spacing:.02em;
+  }
+  .gift-sheet-body{padding:12px 18px 4px}
+  .gift-list{list-style:none;margin:0;padding:0}
+  .gift-list .me-gift-row{border-bottom:1px solid var(--line)}
   #aiChatInput{
     flex:1 1 auto;min-width:0;height:32px;max-height:84px;resize:none;
     padding:5px 0;background:transparent;border:0;
@@ -1716,6 +1731,7 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
       <div class="ai-chat-log" id="aiChatLog" role="log"></div>
       <p class="sr" id="aiLive" role="status" aria-live="polite"></p>
       <form class="ai-chat-form" id="aiChatForm">
+        <button type="button" class="chat-gift-btn" id="chatGiftBtn" aria-label="送她一件礼物">礼物</button>
         <textarea id="aiChatInput" rows="1" maxlength="500" placeholder="改日程、加训练、换外观…" aria-label="发消息"></textarea>
         <button type="submit" id="aiSendBtn" aria-label="发送">↑</button>
       </form>
@@ -2326,6 +2342,25 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
   </div>
 </div>
 
+<section class="sheet" id="giftSheet" role="dialog" aria-modal="true" aria-labelledby="giftSheetTitle" hidden>
+  <div class="grip" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <span class="sheet-stamp" aria-hidden="true">○</span>
+    <div class="sheet-head-txt">
+      <span class="sheet-k">礼物</span>
+      <h2 id="giftSheetTitle">送她一件</h2>
+    </div>
+    <span class="gift-sheet-meta" id="giftSheetMeta">还剩 0 点</span>
+    <button class="icon-btn" id="giftSheetClose" type="button" aria-label="关闭">
+      <svg class="ico" aria-hidden="true" style="transform:rotate(45deg)"><use href="#i-plus"/></svg>
+    </button>
+  </div>
+  <div class="gift-sheet-body">
+    <ul class="gift-list" id="giftSheetList"></ul>
+  </div>
+  <p class="av-tip" id="giftSheetTip">送你赚的点数换来的东西。她第一次收到某样，会记下来。</p>
+</section>
+
 <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
   <div class="grip" aria-hidden="true"></div>
   <div class="sheet-head">
@@ -2373,18 +2408,20 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
       <span class="f-k">重复 REPEAT</span>
       <div class="chips" id="fRepeat"></div>
     </div>
-    <div class="week-box" id="fWeekBox" hidden>
+    <div class="week-box" id="fWeekBox">
       <div class="field">
         <span class="f-k">哪几天 WEEKDAYS</span>
         <div class="chips week-chips" id="fWeekdays"></div>
       </div>
-      <div class="field">
-        <span class="f-k">单双周 PARITY</span>
-        <div class="chips" id="fParity"></div>
-      </div>
-      <div class="field-row">
-        <label class="field"><span class="f-k">起始周 FROM</span><input id="fFromWeek" type="number" min="1" max="60" placeholder="不限" inputmode="numeric"></label>
-        <label class="field"><span class="f-k">结束周 TO</span><input id="fToWeek" type="number" min="1" max="60" placeholder="不限" inputmode="numeric"></label>
+      <div id="fWeekExtra" hidden>
+        <div class="field">
+          <span class="f-k">单双周 PARITY</span>
+          <div class="chips" id="fParity"></div>
+        </div>
+        <div class="field-row">
+          <label class="field"><span class="f-k">起始周 FROM</span><input id="fFromWeek" type="number" min="1" max="60" placeholder="不限" inputmode="numeric"></label>
+          <label class="field"><span class="f-k">结束周 TO</span><input id="fToWeek" type="number" min="1" max="60" placeholder="不限" inputmode="numeric"></label>
+        </div>
       </div>
       <p class="week-hint" id="fWeekHint"></p>
     </div>
@@ -3304,7 +3341,7 @@ function relText(min) {
 /* ── 版本与更新说明 ──
    发版时只改这两处：APP_VER 与 build.gradle 的 versionName 保持一致，
    CHANGELOG 里补一条。启动时若记录的版本不同，就弹一次。 */
-const APP_VER = '1.9.0';
+const APP_VER = '1.9.1';
 /* 版本号三段：主.次.修订
    - 修订（1.9.1）只修 bug，不发新包也行，发了也不弹
    - 次（2.0.0）加了能感知到的东西，才写进 CHANGELOG、才弹
@@ -4219,14 +4256,26 @@ function weekToDate(n, isEnd) {
 }
 
 /* 选「每周」时展开细则，其余重复方式不需要 */
+/* 当前重复规则对应的星期集合：让「每天/工作日/周末」也能在星期行上看见 */
+function effectiveWeekdays() {
+  const r = draft.repeat;
+  if (r === 'daily') return [0, 1, 2, 3, 4, 5, 6];
+  if (r === 'weekday') return [1, 2, 3, 4, 5];
+  if (r === 'weekend') return [0, 6];
+  if (r === 'weekly') return Array.isArray(draft.weekdays) ? draft.weekdays : [];
+  return [];
+}
+
 function syncWeekBox() {
   const box = $('#fWeekBox');
   if (!box) return;
-  const show = draft.repeat === 'weekly';
-  box.hidden = !show;
-  if (!show) return;
-  /* 不能用 [1] 兜底：界面显示选中而 draft 是空的话，点一下反而会取消 */
-  const list = Array.isArray(draft.weekdays) ? draft.weekdays : [];
+  /* 星期行常显：不让「先点每周才出现」把功能藏起来 */
+  box.hidden = false;
+  const isWeekly = draft.repeat === 'weekly';
+  const extra = $('#fWeekExtra');
+  if (extra) extra.hidden = !isWeekly;
+
+  const list = effectiveWeekdays();
   $$('#fWeekdays .chip').forEach((c) => {
     c.setAttribute('aria-pressed', String(list.includes(Number(c.dataset.wd))));
   });
@@ -4240,7 +4289,9 @@ function syncWeekBox() {
   if (hint) {
     const base = termStartDate();
     const w = weekIndex(new Date());
-    hint.textContent = `第 1 周从 ${base.getMonth() + 1}月${base.getDate()}日 起算，今天是第 ${w} 周。留空表示不限周次。`;
+    hint.textContent = isWeekly
+      ? `第 1 周从 ${base.getMonth() + 1}月${base.getDate()}日 起算，今天是第 ${w} 周。留空表示不限周次。`
+      : '点上面任意一天，就会变成每周重复。';
   }
 }
 
@@ -5058,6 +5109,14 @@ document.addEventListener('click', (e) => {
   const wdChip = e.target.closest('#fWeekdays .chip');
   if (wdChip) {
     const n = Number(wdChip.dataset.wd);
+    /* 不是「每周」时点任意一天，直接转成每周，从这一天开始选 */
+    if (draft.repeat !== 'weekly') {
+      draft.repeat = 'weekly';
+      draft.weekdays = [n];
+      pickChip('#fRepeat', 'rep', 'weekly');
+      syncWeekBox();
+      return;
+    }
     const on = wdChip.getAttribute('aria-pressed') === 'true';
     draft.weekdays = Array.isArray(draft.weekdays) ? draft.weekdays.slice() : [];
     if (on) draft.weekdays = draft.weekdays.filter((x) => x !== n);
@@ -6979,6 +7038,58 @@ let currentDay = dayKey();
      行只在第一次渲染时建，之后原地改文字与禁用态：焦点留在原来那一行，
      不会因为整块重建把键盘用户弹回页面顶部。 */
   let giftRows = null;
+
+/* ── 首页礼物面板：不跳「我的」也能直接送 ── */
+  let giftSheetRows = null;
+
+  function renderGiftSheet() {
+    const list = $('#giftSheetList');
+    if (!list) return;
+    const pts = Math.max(0, Math.floor(Number(aiSoul.points) || 0));
+    const meta = $('#giftSheetMeta');
+    if (meta) meta.textContent = '还剩 ' + pts + ' 点';
+    if (!giftSheetRows || giftSheetRows.length !== GIFTS.length || list.children.length !== GIFTS.length) {
+      list.innerHTML = '';
+      giftSheetRows = GIFTS.map((g) => {
+        const r = giftRowMake(g);
+        list.appendChild(r.row);
+        return r;
+      });
+    }
+    const left = giftLeftToday();
+    giftSheetRows.forEach((r, i) => {
+      const g = GIFTS[i];
+      const sent = giftSentToday(g.id);
+      const times = giftTimes(g.id);
+      const poor = pts < g.price;
+      const full = left <= 0;
+      r.row.disabled = poor || sent || full;
+      r.dot.hidden = times > 0;
+      r.why.textContent = sent ? '今天送过了'
+        : full ? '今天送满了，明天再来'
+        : poor ? '还差 ' + (g.price - pts) + ' 点'
+        : times ? '送过 ' + times + ' 次 · 再送减半'
+        : '没送过';
+      /* 第二个参数 first：没送过才含首赠 +5，漏传会掉进「重复送减半」分支 */
+      r.gain.textContent = '+' + giftGainOf(g, times === 0);
+      r.price.textContent = g.price + ' 点';
+    });
+  }
+
+  function openGiftSheet() {
+    const sheet = $('#giftSheet'), scrim = $('#scrim');
+    if (!sheet) return;
+    renderGiftSheet();
+    sheet.hidden = false;
+    requestAnimationFrame(() => sheet.classList.add('in'));
+    if (scrim) { scrim.hidden = false; requestAnimationFrame(() => scrim.classList.add('in')); }
+  }
+
+  function closeGiftSheet() {
+    const sheet = $('#giftSheet'), scrim = $('#scrim');
+    if (sheet) { sheet.classList.remove('in'); setTimeout(() => { sheet.hidden = true; }, 240); }
+    if (scrim) { scrim.classList.remove('in'); setTimeout(() => { scrim.hidden = true; }, 240); }
+  }
 
   function giftRowMake(g) {
     const row = document.createElement('button');
@@ -9167,7 +9278,25 @@ let currentDay = dayKey();
       giftSay(r);
     });
 
-    const aPick = $('#aiAvatarPick');
+    const giftBtn = $('#chatGiftBtn');
+  if (giftBtn) giftBtn.addEventListener('click', openGiftSheet);
+  const giftClose = $('#giftSheetClose');
+  if (giftClose) giftClose.addEventListener('click', closeGiftSheet);
+  const giftSheet = $('#giftSheet');
+  if (giftSheet) giftSheet.addEventListener('click', (e) => {
+    if (e.target.closest('.grip')) return;
+  });
+  const giftSheetList = $('#giftSheetList');
+  if (giftSheetList) giftSheetList.addEventListener('click', (e) => {
+    const row = e.target.closest('.me-gift-row');
+    if (!row || row.disabled) return;
+    const res = sendGift(row.dataset.gift);
+    if (res && res.ok === false) toast(res.reason || '这会儿送不出去');
+    renderGiftSheet();
+    renderGiftUI();
+  });
+
+  const aPick = $('#aiAvatarPick');
     const aFile = $('#aiAvatarFile');
     if (aPick && aFile) {
       aPick.addEventListener('click', () => aFile.click());
