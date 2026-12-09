@@ -3090,9 +3090,14 @@ function relText(min) {
 /* ── 版本与更新说明 ──
    发版时只改这两处：APP_VER 与 build.gradle 的 versionName 保持一致，
    CHANGELOG 里补一条。启动时若记录的版本不同，就弹一次。 */
-const APP_VER = '1.8';
+const APP_VER = '1.8.0';
+/* 版本号三段：主.次.修订
+   - 修订（1.8.1）只修 bug，不发新包也行，发了也不弹
+   - 次（1.9.0）加了能感知到的东西，才写进 CHANGELOG、才弹
+   - 主（2.0.0）整体重做
+   CHANGELOG 里没有当前版本号时，弹窗自动跳过。 */
 const CHANGELOG = {
-  '1.8': {
+  '1.8.0': {
     title: '日程页更顺眼',
     items: [
       '顶部多了一条「本周」：七天一眼看全，点哪天直接跳过去',
