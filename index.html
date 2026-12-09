@@ -3930,8 +3930,11 @@ function toggleTask(id) {
     t.setDone = Array.from({ length: t.sets }, () => t.done);
     if (t.done && !t.counted) {
       t.counted = true;
-      const libItem = libByLid(t.lid);
-      if (libItem) { libItem.uses = (libItem.uses || 0) + 1; libItem.last = Date.now(); }
+      /* 动作库在训练板块的独立作用域里，只能走它对外的钩子；找不到就跳过，
+         不能让统计失败把勾选和结算一起炸掉 */
+      try {
+        if (window.RifleLab && window.RifleLab.bumpUse) window.RifleLab.bumpUse(t.lid);
+      } catch (e) {}
     } else if (!t.done) { t.counted = false; }
   }
   persist();
@@ -5437,6 +5440,15 @@ let currentDay = dayKey();
 
   window.RifleLab = {
     summary: summary,
+    /* 日程里勾完一次训练时，给动作库累加使用次数（原来跨作用域直接调 libByLid 会抛错） */
+    bumpUse: function (lid) {
+      const l = lid ? libByLid(lid) : null;
+      if (!l) return false;
+      l.uses = (l.uses || 0) + 1;
+      l.last = Date.now();
+      labPersist();
+      return true;
+    },
     find: function (nameOrKey) {
       const ex = findEx(nameOrKey);
       return ex ? { key: ex.key, name: ex.name, sets: ex.sets, reps: ex.reps, weight: ex.weight || '', at: ex.at || '18:00', dur: ex.dur || 60 } : null;
@@ -5881,13 +5893,20 @@ let currentDay = dayKey();
   const NOTE_KINDS = {
     pref: { label: '偏好' }, life: { label: '近况' }, mood: { label: '心情' }
   };
+  /* 关系等级 7 级：前 5 个 at 原样保留，老用户零损失；120 以上是长线 */
   const BOND_STEPS = [
     { at: 0, name: '初识', hint: '还不太熟' },
-    { at: 10, name: '熟络', hint: '开始记得你说过的事' },
-    { at: 30, name: '默契', hint: '说话不用解释太多' },
-    { at: 60, name: '老友', hint: '她记得你的习惯' },
-    { at: 120, name: '知己', hint: '客套可以省了' }
+    { at: 10, name: '眼熟', hint: '她开始记得你说过的事' },
+    { at: 30, name: '熟络', hint: '说话不用太客气' },
+    { at: 60, name: '心照', hint: '她替你记着一些事' },
+    { at: 120, name: '偏袒', hint: '她有点向着你' },
+    { at: 260, name: '不设防', hint: '她偶尔说自己的事' },
+    { at: 500, name: '不必说破', hint: '沉默也自在' }
   ];
+  const BOND_MAX = 500;               // 好感满级：到顶后仍累计，不再显示
+  const BOND_DAILY_CAP = 18;          // 好感每日总上限
+  const PTS_DAILY_CAP = 80;           // 点数每日总上限
+  const PTS_LEDGER_DAYS = 35;         // 点数账本保留天数
 
   /* 角色预设：只写行为倾向，不写具体台词，免得像提线木偶 */
   /* 没设定角色时用的底色：寡言、内敛，偶尔哼两句 */
@@ -5950,7 +5969,13 @@ let currentDay = dayKey();
       likes: [], likeDay: '', likeCount: 0,
       gapDays: 0, lastVisit: 0, softAt: 0,
       askDay: '', askCount: 0, askAt: 0, askPending: null,
-      reviewDay: '', notifiedDay: '', complainedDay: ''
+      reviewDay: '', notifiedDay: '', complainedDay: '',
+      /* 点数经济与礼物（v1.8）：点数只换礼物，好感不可买 */
+      points: 0, gifts: [], giftDay: '', giftCount: 0,
+      ptsLedger: {}, ptsCapDay: '', ptsCapSum: 0,
+      streak: 0, streakLast: '',
+      /* 六状态机（批次 2 用；本批只做数据位） */
+      mood: 'calm', moodUntil: 0, moodLockAt: 0
     };
   }
 
@@ -5963,7 +5988,7 @@ let currentDay = dayKey();
     base.herName = typeof saved.herName === 'string' ? saved.herName.slice(0, 12) : '';
     base.tone = TONES[saved.tone] ? saved.tone : 'warm';
     base.warmth = WARMTHS[saved.warmth] ? saved.warmth : 'mid';
-    base.score = Math.max(0, Number(saved.score) || 0);
+    base.score = Math.min(BOND_MAX, Math.max(0, Math.floor(Number(saved.score) || 0)));
     base.exchanges = Math.max(0, Number(saved.exchanges) || 0);
     base.firstAt = Number(saved.firstAt) || 0;
     base.lastAt = Number(saved.lastAt) || 0;
@@ -5998,6 +6023,34 @@ let currentDay = dayKey();
     base.reviewDay = typeof saved.reviewDay === 'string' ? saved.reviewDay : '';
     base.notifiedDay = typeof saved.notifiedDay === 'string' ? saved.notifiedDay : '';
     base.complainedDay = typeof saved.complainedDay === 'string' ? saved.complainedDay : '';
+
+    /* ── v1.8 新字段：老数据缺什么补什么，类型不对就纠正，不清原值 ── */
+    base.points = Math.max(0, Math.floor(Number(saved.points) || 0));
+    base.gifts = Array.isArray(saved.gifts)
+      ? saved.gifts.filter((g) => g && typeof g.id === 'string' && g.id).slice(-80).map((g) => ({
+        id: g.id.slice(0, 32), at: Number(g.at) || 0, first: !!g.first
+      }))
+      : [];
+    base.giftDay = typeof saved.giftDay === 'string' ? saved.giftDay.slice(0, 10) : '';
+    base.giftCount = Math.max(0, Math.floor(Number(saved.giftCount) || 0));
+    base.ptsLedger = {};
+    if (saved.ptsLedger && typeof saved.ptsLedger === 'object' && !Array.isArray(saved.ptsLedger)) {
+      Object.keys(saved.ptsLedger).slice(-400).forEach((k) => {
+        const v = Math.max(0, Math.floor(Number(saved.ptsLedger[k]) || 0));
+        if (k) base.ptsLedger[String(k).slice(0, 80)] = v;  // 0 也保留：它记录了「已结算过」
+      });
+    }
+    base.ptsCapDay = typeof saved.ptsCapDay === 'string' ? saved.ptsCapDay.slice(0, 10) : '';
+    base.ptsCapSum = Math.max(0, Math.floor(Number(saved.ptsCapSum) || 0));
+    /* 账本和日计数器都按天对齐：跨天就把计数器归零，账本按 35 天裁剪 */
+    prunePtsLedger(base.ptsLedger);
+    if (base.ptsCapDay !== dayKey()) { base.ptsCapDay = dayKey(); base.ptsCapSum = 0; }
+    if (base.ptsCapSum > PTS_DAILY_CAP) base.ptsCapSum = PTS_DAILY_CAP;
+    base.streak = Math.max(0, Math.floor(Number(saved.streak) || 0));
+    base.streakLast = typeof saved.streakLast === 'string' ? saved.streakLast.slice(0, 10) : '';
+    base.mood = typeof saved.mood === 'string' && saved.mood ? saved.mood.slice(0, 16) : 'calm';
+    base.moodUntil = Number(saved.moodUntil) || 0;
+    base.moodLockAt = Number(saved.moodLockAt) || 0;
     return base;
   }
 
@@ -6011,12 +6064,81 @@ let currentDay = dayKey();
     return cur;
   }
 
-  /* 好感度：0-120 折算成百分比；过了 55% 就不报数了 */
+  /* 好感度：0-500 折算成百分比；过了 55% 就不报数了 */
   function bondPercent() {
-    return Math.min(100, Math.round((aiSoul.score / 120) * 100));
+    return Math.min(100, Math.max(0, Math.round((aiSoul.score / BOND_MAX) * 100)));
   }
   function bondNumberText() {
     return bondPercent() >= 55 ? '你猜' : bondPercent() + '%';
+  }
+
+  /* ── 点数经济（v1.8 §3）────────────────────────────────────────
+     points 只换礼物，好感不可直接买；所有入账都带去重键，只算一次。
+     ──────────────────────────────────────────────────────────── */
+  function ptsLedgerDay(key) {
+    const m = String(key || '').match(/(\d{4}-\d{2}-\d{2})$/);
+    return m ? m[1] : '';
+  }
+
+  /* 账本裁剪：只保留最近 35 天，避免无限膨胀 */
+  function prunePtsLedger(led) {
+    if (!led || typeof led !== 'object') return;
+    const cut = new Date();
+    cut.setDate(cut.getDate() - PTS_LEDGER_DAYS);
+    const cutKey = dayKey(cut);
+    Object.keys(led).forEach((k) => {
+      const d = ptsLedgerDay(k);
+      if (!d || d < cutKey) delete led[k];
+    });
+  }
+
+  /* addPoints(n, key)：n 点数，key 去重键（含日期）。
+     返回实际入账点数：0 表示被去重键挡住或当日上限已满。 */
+  function addPoints(n, key) {
+    const amount = Math.max(0, Math.floor(Number(n) || 0));
+    if (!key || !(amount > 0)) return 0;
+    const day = dayKey();
+    if (aiSoul.ptsCapDay !== day) { aiSoul.ptsCapDay = day; aiSoul.ptsCapSum = 0; }
+    if (aiSoul.ptsLedger[key] !== undefined) return 0;  // 只结算一次：取消不退还，再勾不重复
+    const room = Math.max(0, PTS_DAILY_CAP - aiSoul.ptsCapSum);
+    const give = Math.min(amount, room);
+    aiSoul.ptsLedger[key] = give;
+    aiSoul.ptsCapSum += give;
+    aiSoul.points = Math.max(0, Math.floor(Number(aiSoul.points) || 0) + give);
+    prunePtsLedger(aiSoul.ptsLedger);
+    return give;
+  }
+
+  function toDayNum(str) {
+    const p = String(str || '').split('-').map(Number);
+    if (p.length !== 3 || p.some((x) => !Number.isFinite(x))) return NaN;
+    return Math.floor(Date.UTC(p[0], p[1] - 1, p[2]) / 86400000);
+  }
+
+  /* 补勾衰减用的天数差：任务原定那天（t.date）到「结算那天」隔了几天。
+     结算基准取 doneAt 与今天中较晚的一个，避免系统时间/离线补写造成负数。 */
+  function settleGapDays(t) {
+    const at = t && t.doneAt ? new Date(t.doneAt) : null;
+    const doneDay = at && !isNaN(at.getTime()) ? dayKey(at) : dayKey();
+    const today = dayKey();
+    const anchor = doneDay > today ? doneDay : today;
+    const a = toDayNum(t && t.date);
+    const b = toDayNum(anchor);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return 0;
+    return Math.max(0, b - a);
+  }
+
+  /* 完成任务结算点数：kind==='fit' 每次 12；其余 6，
+     补勾 3 天内全额、3–7 天减半给 3、7 天以上 0。只给 done===true。 */
+  function settleTaskDone(t) {
+    if (!t || !t.done) return 0;
+    const date = typeof t.date === 'string' && t.date ? t.date.slice(0, 10) : dayKey();
+    if (t.kind === 'fit') return addPoints(12, 'pts:fit:' + t.id + ':' + date);
+    const gap = settleGapDays(t);
+    let n = 6;
+    if (gap > 7) n = 0;
+    else if (gap > 3) n = 3;
+    return addPoints(n, 'pts:task:' + t.id + ':' + date);
   }
 
   function moodNow() {
@@ -6038,22 +6160,42 @@ let currentDay = dayKey();
   }
 
   /* 熟悉度怎么涨：每天第一次打开 +1，每条消息 +1（每天封顶），记一件事 +2，
-     回答她一句 +2，打探到一个喜好 +2，点评一次 +3 */
-  function bondTouch(kind) {
+     回答她一句 +2，打探到一个喜好 +2，点评一次 +3；
+     v1.8 追加：完成任务 +1（每任务每天一次）、锻炼 +2（每天最多 2 次）、送礼按礼物给。
+     全部累计进当日 rec.bond，超过 18 当天不再加。
+     第二参数：'task'/'fit' 传任务 id 用于当天去重，'gift' 传好感值。 */
+  function bondTouch(kind, arg) {
     const before = bondLevel().name;
     const day = dayKey();
     const rec = aiSoul.days[day] || (aiSoul.days[day] = { msgs: 0, seen: false });
+    if (!rec.bondKeys || typeof rec.bondKeys !== 'object') rec.bondKeys = {};
+    let gain = 0;
     if (kind === 'boot') {
       if (rec.seen) return;
       rec.seen = true;
-      aiSoul.score += 1;
+      gain = 1;
     } else if (kind === 'note' || kind === 'answer' || kind === 'like') {
-      aiSoul.score += 2;
+      gain = 2;
     } else if (kind === 'review') {
-      aiSoul.score += 3;
+      gain = 3;
     } else if (kind === 'msg') {
       aiSoul.exchanges += 1;
-      if (rec.msgs < SOUL_DAILY_CAP) { rec.msgs += 1; aiSoul.score += 1; }
+      if (rec.msgs < SOUL_DAILY_CAP) { rec.msgs += 1; gain = 1; }
+    } else if (kind === 'task' || kind === 'fit') {
+      if (kind === 'fit' && Math.max(0, Math.floor(Number(rec.fit) || 0)) >= 2) return;
+      const id = arg == null ? '' : String(arg).slice(0, 40);
+      const k = kind + ':' + id;
+      if (id && rec.bondKeys[k]) return;  // 同一条任务当天只加一次
+      if (id) rec.bondKeys[k] = 1;
+      if (kind === 'fit') rec.fit = Math.max(0, Math.floor(Number(rec.fit) || 0)) + 1;
+      gain = kind === 'fit' ? 2 : 1;
+    } else if (kind === 'gift') {
+      gain = Math.max(0, Math.floor(Number(arg) || 0));
+    }
+    if (gain > 0) {
+      const used = Math.max(0, Math.floor(Number(rec.bond) || 0));
+      gain = Math.min(gain, Math.max(0, BOND_DAILY_CAP - used));
+      if (gain > 0) { aiSoul.score += gain; rec.bond = used + gain; }
     }
     if (!aiSoul.firstAt) aiSoul.firstAt = Date.now();
     aiSoul.lastAt = Date.now();
@@ -7455,6 +7597,7 @@ let currentDay = dayKey();
     args = args || {};
     const task = state.tasks.find((t) => t.id === String(args.id || ''));
     if (!task) return { ok: false, error: '没有找到这个日程，请先重新读取日程' };
+    const wasDone = !!task.done;          /* AI 代勾要和手动勾走同一套结算 */
     if (args.at !== undefined && !TIME_RE.test(String(args.at))) return { ok: false, error: '时间格式应为 HH:MM' };
     if (args.title !== undefined && !String(args.title).trim()) return { ok: false, error: '标题不能为空' };
     if (args.title !== undefined) task.title = String(args.title).trim().slice(0, 30);
@@ -7498,7 +7641,17 @@ let currentDay = dayKey();
         });
       }
     }
-    return { ok: true, saved: refreshSchedule(), task: taskBrief(task) };
+    const result = { ok: true, saved: refreshSchedule(), task: taskBrief(task) };
+    /* AI 代勾和手动勾走同一套结算：只在「未完成 → 完成」时补发一次，
+       重复设 done=true 不再发，避免制造无用事件 */
+    if (task.done && !wasDone) {
+      try {
+        document.dispatchEvent(new CustomEvent('task:toggle', {
+          detail: { id: task.id, done: true, kind: task.kind || 'task' }
+        }));
+      } catch (e) {}
+    }
+    return result;
   }
 
   function toolDeleteSchedule(args) {
@@ -8971,6 +9124,19 @@ let currentDay = dayKey();
   bondTouch('boot');
   initSoulDay();
   renderSoul();
+
+  /* 勾完一件事：结算点数 + 好感（v1.8 §3/§5，只结算 done===true，
+     取消勾选不退还、不扣；去重键保证同一条任务只结一次） */
+  document.addEventListener('task:toggle', (e) => {
+    const d = (e && e.detail) || {};
+    if (!d.done) return;
+    const t = state.tasks.find((x) => x.id === d.id);
+    if (!t) return;
+    const fit = (t.kind || d.kind) === 'fit';
+    settleTaskDone(t);
+    bondTouch(fit ? 'fit' : 'task', t.id);
+    saveSoul();
+  });
 
   /* 勾完一件事：完成全部时点评或问一句，其余时候偶尔问 */
   document.addEventListener('task:toggle', (e) => {
