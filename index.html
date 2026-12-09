@@ -3304,13 +3304,23 @@ function relText(min) {
 /* ── 版本与更新说明 ──
    发版时只改这两处：APP_VER 与 build.gradle 的 versionName 保持一致，
    CHANGELOG 里补一条。启动时若记录的版本不同，就弹一次。 */
-const APP_VER = '1.8.0';
+const APP_VER = '1.9.0';
 /* 版本号三段：主.次.修订
-   - 修订（1.8.1）只修 bug，不发新包也行，发了也不弹
-   - 次（1.9.0）加了能感知到的东西，才写进 CHANGELOG、才弹
+   - 修订（1.9.1）只修 bug，不发新包也行，发了也不弹
+   - 次（2.0.0）加了能感知到的东西，才写进 CHANGELOG、才弹
    - 主（2.0.0）整体重做
    CHANGELOG 里没有当前版本号时，弹窗自动跳过。 */
 const CHANGELOG = {
+  '1.9.0': {
+    title: '她开始有情绪了',
+    items: [
+      '关系从 5 级扩到 7 级，多了「偏袒」「不设防」「不必说破」',
+      '她的表情会跟着日程变：任务快到点会睁大眼提醒你，勾完一件会弯眼笑',
+      '完成日程和锻炼能攒点数，一天最多 80',
+      '12 件礼物可以送她，每样第一次送有额外加成，她会记下来',
+      '修好了勾选训练任务时「点了没反应」的问题'
+    ]
+  },
   /* 1.8.0 只是把版本号改成三段式，内容与线上 v1.8 一致，
      用户已经看过「本周条」那条说明，这里不再放，免得重复弹。 */
   '1.7': {
@@ -9209,7 +9219,15 @@ let currentDay = dayKey();
         let seen = '';
         try { seen = localStorage.getItem(VER_SEEN_KEY) || ''; } catch (e) {}
         if (seen === APP_VER) return;
-        /* 引导还在跑就先等，别两层盖在一起 */
+        /* 从没走过引导 = 全新安装。这时候他该先认识界面，
+           「更新到 X」对他没有意义，直接记下版本不再弹。 */
+        let toured = '';
+        try { toured = localStorage.getItem('rifle-tour-v1') || ''; } catch (e) {}
+        if (!toured) {
+          try { localStorage.setItem(VER_SEEN_KEY, APP_VER); } catch (e) {}
+          return;
+        }
+        /* 老用户升级：引导正在跑就等它结束，别两层盖在一起 */
         const tour = $('#tour');
         if (tour && !tour.hidden) { setTimeout(run, 1200); return; }
         open(entry);
