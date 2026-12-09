@@ -1519,6 +1519,9 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
   }
   /* ORB 按状态内联写 --accent，夜间需提亮以覆盖内联值 */
   html[data-theme="night"] .orb-zone{--accent:#8fc9e8!important;--orb-glow:rgba(143,201,232,.15)}
+  /* 换情绪时色温走 180ms 线性，不做硬切（硬切会闪一下，等于把情绪说破） */
+  @property --accent{syntax:'<color>';inherits:true;initial-value:#3f6b8e}
+  .orb-zone{transition:--accent 180ms linear}
   .orb-zone *{box-sizing:border-box}
   .orb-stage{
     position:relative;isolation:isolate;flex:0 0 auto;
@@ -2423,18 +2426,34 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
     {id:'her',   name:'她'}
   ];
   let form='beads';
-  let themeNow='', INK=[63,107,142];
+  let themeNow='';
+  /* 墨色分两层：BASE_INK 是主题色（换主题才重读），INK 每帧再乘情绪明暗系数
+     （design/ai-motion.md §1「颜色偏移」：色差只在 JND 附近，不承担区分职责） */
+  let BASE_INK=[63,107,142], INK=[63,107,142];
+  const MOOD_SHADE={ calm:1.00, miss:0.94, worried:0.92, shy:1.06, glee:1.04, alert:0.88 };
+  let moodInk=1;
   function hexToRgb(h){
-    h=(h||'').replace('#','');
+    h=String(h||'').trim();
+    /* --accent 注册成 <color> 之后，计算值可能是 rgb()/rgba() 而不是 #hex */
+    const m=h.match(/^rgba?\(([^)]+)\)$/i);
+    if(m){
+      const p=m[1].split(/[,\s\/]+/).filter(Boolean).map(Number);
+      return [p[0]||63, p[1]||107, p[2]||142];
+    }
+    h=h.replace('#','');
     if(h.length===3) h=h.split('').map(function(c){return c+c;}).join('');
     return [parseInt(h.substr(0,2),16)||63, parseInt(h.substr(2,2),16)||107, parseInt(h.substr(4,2),16)||142];
+  }
+  function tintInk(){
+    INK=[BASE_INK[0]*moodInk, BASE_INK[1]*moodInk, BASE_INK[2]*moodInk];
   }
   function syncInk(){
     const th=document.documentElement.getAttribute('data-theme')||'paper';
     if(th===themeNow) return;
     themeNow=th;
     const v=orbZone ? getComputedStyle(orbZone).getPropertyValue('--accent').trim() : '';
-    INK=hexToRgb(v||'#3f6b8e');
+    BASE_INK=hexToRgb(v||'#3f6b8e');
+    tintInk();
   }
 
   function rgbaOf(c,a){ return 'rgba('+c[0]+','+c[1]+','+c[2]+','+a+')'; }
@@ -2455,6 +2474,15 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
   };
   const trait={};
   TRAIT_KEYS.forEach(function(k){ trait[k]=STATE_TRAITS.idle[k]; });
+
+  /* ── 六态（design/ai-companion.md §2 / ai-motion.md §1-2）──
+     key 决定骨架，mood 只覆盖数值。同一 key 的不同 mood 之间不重置 stateU、
+     不触发 flash：硬切会闪一下，等于把情绪说破了。 */
+  const MOOD_KEY={ calm:'idle', miss:'idle', worried:'think', shy:'happy', glee:'happy', alert:'alert' };
+  let stateMood='calm';
+  /* 警示的轻颤：≤1.6Hz、峰值 ≤0.25 格（0.9% 半径）、只走轮廓（ai-motion §7 硬红线） */
+  const TREM_HZ=1.35, TREM_AMP=0.25;
+  function trembleWave(){ return Math.sin(stateU*TAU*TREM_HZ); }
 
   let phase=0;      /* 全局相位：负责连续旋转，不随切换重置 */
   let stateU=0;     /* 本地表演时钟：每次切换归零，动作从头起拍 */
@@ -2539,7 +2567,7 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
       FXT.open=0.02;
       FXT.wander=0.05;
       FXT.gaze=LIGHT;
-      FXT.tremble=hold*hold*(0.40+0.60*Math.abs(Math.sin(u*31)));
+      FXT.tremble=hold*hold;
     },
     /* 休眠：几近静止，只留极缓的起伏 */
     sleep:function(u){
@@ -2549,6 +2577,71 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
       FXT.wander=0.03;
       FXT.gaze=LIGHT;
       FXT.tremble=0;
+    }
+  };
+
+  /* ── 六态编舞：只在「当前渲染 key 正好是这个情绪」时接管，勿覆盖 speak/think 的接管层
+     周期与幅度按 ai-motion.md §1 表；半径 1% ≈ 0.27 格，open 通道对半径是 ×2.0 ── */
+  const MOOD_CHOREO={
+    /* 平常：6800ms 单次呼吸，另每 9.4s 一次小动作（见 idleBoost） */
+    calm:function(u){
+      const b=0.5-0.5*Math.cos(u*0.924);
+      FXT.pulse=0.18+0.40*b;
+      FXT.open=0.04+0.135*b;
+      FXT.wander=0.10;
+      FXT.gaze=LIGHT+0.30*Math.sin(u*0.23);
+      FXT.tremble=0;
+    },
+    /* 惦记：8600ms，更慢更小，无小动作；视线钉在光源侧不飘 */
+    miss:function(u){
+      const b=0.5-0.5*Math.cos(u*0.731);
+      FXT.pulse=0.24+0.30*b;
+      FXT.open=0.04+0.075*b;
+      FXT.wander=0.04;
+      FXT.gaze=LIGHT+0.18;
+      FXT.tremble=0;
+    },
+    /* 挂心：4200ms 主循环 + 每 4.2s 一次 0.9s 的「想到」脉冲；视线偏右下且游移 */
+    worried:function(u){
+      const b=0.5-0.5*Math.cos(u*1.496);
+      const cyc=(u/4.2)%1;
+      const hit=Math.exp(-Math.pow((cyc-0.16)/0.17,2));
+      FXT.pulse=0.16+0.24*b+0.30*hit;
+      FXT.open=0.06+0.084*b+0.058*hit;
+      FXT.wander=0.30;
+      FXT.gaze=LIGHT-0.55+0.20*Math.sin(u*0.62);
+      FXT.tremble=0;
+    },
+    /* 害羞：2600ms 单次缓舒，往下收（慢起慢收） */
+    shy:function(u){
+      const b=0.5-0.5*Math.cos(u*2.417);
+      FXT.pulse=0.16+0.34*b;
+      FXT.open=0.04+0.120*b;
+      FXT.wander=0.10;
+      FXT.gaze=LIGHT-0.28;
+      FXT.tremble=0;
+    },
+    /* 窃喜：1550ms 双拍（主拍 + 0.48 副拍），往上飘 */
+    glee:function(u){
+      const b=(u/1.55)%1;
+      const a=Math.exp(-Math.pow((b-0.06)/0.16,2));
+      const c=0.48*Math.exp(-Math.pow((b-0.40)/0.15,2));
+      const h=Math.min(1,a+c);
+      FXT.pulse=0.14+0.40*h;
+      FXT.open=0.04+0.200*h;
+      FXT.wander=0.10;
+      FXT.gaze=LIGHT-0.30;
+      FXT.tremble=0;
+    },
+    /* 警示：3070ms 屏息（hold^5，前 20% 吸气、后 80% 屏住）；常驻收拢 3% + 脉动 1.2% */
+    alert:function(u){
+      const c=0.5+0.5*Math.sin(u*2.047-1.57);
+      const hold=Math.pow(c,5);
+      FXT.pulse=0.16+0.24*hold;
+      FXT.open=-0.370+0.162*hold;
+      FXT.wander=0.05;
+      FXT.gaze=LIGHT;
+      FXT.tremble=hold*hold;
     }
   };
 
@@ -2627,8 +2720,8 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
       const a=RING_START+rel;
       const dir=0.5+0.5*Math.cos(a-LIGHT);
       const g=gazeW(a,0.85);
-      /* 轻颤是真的在动，不是一堆静止的随机偏移 */
-      const jit=Math.sin(stateU*22+i*1.9)*0.95*tr;
+      /* 轻颤是真的在动，不是一堆静止的随机偏移：≤1.35Hz、峰值 0.25 格 */
+      const jit=(trembleWave()*0.85+Math.sin(i*1.9)*0.15)*TREM_AMP*tr;
       /* 呼吸时整环张缩，说话时沿光向多胀一截；张力时珠子沿径向错落 */
       const rr=(p.r+warpAt(a)*0.9+jit+0.50*(pu-0.5)*trait.energy*(0.35+0.65*dir)
         +talk*(1.1+1.6*dir))*CELL;
@@ -2694,7 +2787,7 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
       const off=(h1(i*2.3)-0.5)*2.4*trait.tension + op*0.78
                +gazeW(a,0.80)*1.05*FX.wander
                +warpAt(a)*0.85
-               +Math.sin(stateU*19+i*2.1)*1.5*tr;
+               +(trembleWave()*0.85+Math.sin(i*2.1)*0.15)*TREM_AMP*tr;
       const rr=Math.max(6,(p.r+off))*CELL;
       const px=CX+Math.cos(a)*rr, py=CY+Math.sin(a)*rr;
       const c=Math.cos(a), s=Math.sin(a);
@@ -2784,7 +2877,7 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
       const rr=(p.r+warpAt(a)*0.95
                    +(h1(i*2.9)-0.5)*1.35
                    +(h1(i*3.1)-0.5)*1.9*trait.tension
-                   +Math.sin(stateU*20+i*2.4)*1.15*tr
+                   +(trembleWave()*0.85+Math.sin(i*2.4)*0.15)*TREM_AMP*tr
                    +0.95*g*wa
                    +0.55*(pu-0.45)*trait.energy*(0.30+0.70*g))*CELL;
       const px=CX+Math.cos(a)*rr, py=CY+Math.sin(a)*rr;
@@ -2859,6 +2952,11 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
     const breath=1+0.035*pu+0.012*Math.sin(phase*0.8);
     ctx.scale(S*breath,S*breath);
     ctx.translate(-24,-24);
+    /* 六态表情参数（ai-motion.md §2）：
+       害羞是「往下收」，窃喜是「往上飘」——视线方向相反，腮红只在害羞时加深 */
+    const md=stateMood;
+    const headY=(md==='shy')?0.4:(md==='glee')?-0.3:(md==='miss')?0.2:0;
+    if(headY) ctx.translate(0,headY);
     ctx.globalAlpha=Math.max(0.4,Math.min(1,vis*1.3));
     /* 底 */
     ctx.fillStyle='#f5e6da';
@@ -2885,19 +2983,24 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
     ctx.quadraticCurveTo(15,30,17,20); ctx.closePath(); ctx.fill();
     ctx.beginPath(); ctx.moveTo(34,20); ctx.quadraticCurveTo(37,30,34,43); ctx.lineTo(30,43);
     ctx.quadraticCurveTo(33,30,31,20); ctx.closePath(); ctx.fill();
-    /* 腮红 */
-    ctx.fillStyle='rgba(232,154,134,.45)';
+    /* 腮红：害羞 0.72（最强单点信号），其余保持 0.45 */
+    ctx.fillStyle='rgba(232,154,134,'+((md==='shy')?'0.72':'0.45')+')';
     ctx.beginPath(); ctx.ellipse(18.5,28,2.6,1.6,0,0,TAU); ctx.fill();
     ctx.beginPath(); ctx.ellipse(29.5,28,2.6,1.6,0,0,TAU); ctx.fill();
     /* 状态表情 */
     const st=lastState;
     const look=Math.max(-1,Math.min(1,angDelta(FX.gaze,LIGHT)/Math.PI))*2.2*FX.wander
               +Math.sin(phase*0.5)*0.3;
-    const bt=phase%4.3;
+    /* 眨眼周期：平常 4.3s / 惦记 7.0s（更慢）/ 警示 3.2s（不短于 3s） */
+    const blinkPeriod=(md==='miss')?7.0:(md==='alert')?3.2:4.3;
+    const bt=phase%blinkPeriod;
     const blink=(bt<0.17)?(0.12+0.88*Math.abs(bt-0.085)/0.085):1;
     const eyeH=(st==='sleep')?0.06:blink;
-    const eyeY=(st==='think')?23.4:24;
-    if(st==='happy'||st==='sleep'){
+    /* 视线高低：害羞下移 1.2 / 窃喜偏上 -1.0 / 挂心偏右下 +0.5 */
+    const eyeBase=(st==='think')?23.4:24;
+    const eyeY=eyeBase+((md==='shy')?1.2:(md==='glee')?-1.0:(md==='worried')?0.5:0);
+    /* 弯眼只属于害羞/窃喜（以及休眠的闭眼）；换成 key 时不会被 takeover 带跑 */
+    if(md==='shy'||md==='glee'||st==='sleep'){
       ctx.strokeStyle='#42332d'; ctx.lineWidth=1; ctx.lineCap='round';
       ctx.beginPath(); ctx.moveTo(18,eyeY+1); ctx.quadraticCurveTo(20,eyeY-1.6,22,eyeY+1); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(26,eyeY+1); ctx.quadraticCurveTo(28,eyeY-1.6,30,eyeY+1); ctx.stroke();
@@ -2910,18 +3013,34 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
       ctx.beginPath(); ctx.arc(28.5+look,eyeY-0.6,0.5,0,TAU); ctx.fill();
     }
     ctx.strokeStyle='#6b4a3f'; ctx.lineWidth=0.9; ctx.lineCap='round';
-    const browUp=(st==='alert')?1.2:0;
-    ctx.beginPath(); ctx.moveTo(18,21.2-browUp); ctx.quadraticCurveTo(20,20.2-browUp,22,21.2-browUp); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(26,21.2-browUp); ctx.quadraticCurveTo(28,20.2-browUp,30,21.2-browUp); ctx.stroke();
+    /* 眉：警示抬高 1.2；挂心内端下压 0.4（最便宜也最准的那一下） */
+    const browUp=(md==='alert')?1.2:0;
+    const browIn=(md==='worried')?0.4:0;
+    ctx.beginPath(); ctx.moveTo(18,21.2-browUp); ctx.quadraticCurveTo(20,20.2-browUp,22,21.2-browUp+browIn); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(26,21.2-browUp); ctx.quadraticCurveTo(28,20.2-browUp,30,21.2-browUp+browIn); ctx.stroke();
     ctx.strokeStyle='#a35c50'; ctx.lineWidth=1;
-    if(st==='speak'||pu>0.35){
-      const mo=Math.min(1,Math.max(pu,st==='speak'?0.3:0));
+    if(st==='speak'){
+      const mo=Math.min(1,Math.max(pu,0.3));
       ctx.fillStyle='#a35c50';
       ctx.beginPath(); ctx.ellipse(24,30.6,1.9,0.7+1.5*mo,0,0,TAU); ctx.fill();
+    } else if(md==='glee'){
+      /* 嘴微张 2.6px 高：想说又没说 */
+      ctx.fillStyle='#a35c50';
+      ctx.beginPath(); ctx.ellipse(24,30.4,1.9,2.6,0,0,TAU); ctx.fill();
+    } else if(md==='shy'){
+      /* 抿着，0.6px 的极小弧 */
+      ctx.beginPath(); ctx.moveTo(22.2,30.2); ctx.quadraticCurveTo(24,30.8,25.8,30.2); ctx.stroke();
+    } else if(md==='alert'||md==='worried'||md==='miss'){
+      /* 嘴平：警示／挂心／惦记都不笑 */
+      ctx.beginPath(); ctx.moveTo(21.6,30.4); ctx.lineTo(26.4,30.4); ctx.stroke();
     } else if(st==='happy'){
       ctx.beginPath(); ctx.moveTo(20.5,29.7); ctx.quadraticCurveTo(24,33.2,27.5,29.7); ctx.stroke();
     } else if(st==='sleep'){
       ctx.beginPath(); ctx.moveTo(22.5,30.5); ctx.quadraticCurveTo(24,31.2,25.5,30.5); ctx.stroke();
+    } else if(pu>0.35){
+      const mo=Math.min(1,pu);
+      ctx.fillStyle='#a35c50';
+      ctx.beginPath(); ctx.ellipse(24,30.6,1.9,0.7+1.5*mo,0,0,TAU); ctx.fill();
     } else {
       ctx.beginPath(); ctx.moveTo(21,30.2); ctx.quadraticCurveTo(24,32.4,27,30.2); ctx.stroke();
     }
@@ -2954,7 +3073,8 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
   let lastState='idle';   // phase/stateU/flash/flashS 由提取的共享核心声明
 
   function setStateAlt(k){
-    if(k!==lastState && STATE_TRAITS[k]){ stateU=0; flash=1; lastState=k; }
+    /* 同一 key 互切（害羞→窃喜都是 happy）时不重置 stateU、不触发 flash */
+    if(k!==lastState && STATE_TRAITS[k]){ stateU=0; flash=0.35; lastState=k; }
   }
   function renderFrame(dt, k, introU){
     syncInk();
@@ -2965,10 +3085,13 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
       trait[key]+=(tt[key]-trait[key])*at;
     }
     stateU+=dt/1000;
-    CHOREO[k](stateU);
+    /* key 决定骨架；mood 只在「正在演它」时覆盖数值，不抢 speak/think 的接管层 */
+    const mk=MOOD_KEY[stateMood];
+    if(mk === k && MOOD_CHOREO[stateMood]) MOOD_CHOREO[stateMood](stateU);
+    else CHOREO[k](stateU);
 
-    /* 待机的小动作：让待机也有戏，但不抢状态的语义 */
-    if(k === 'idle'){
+    /* 待机的小动作：让待机也有戏，但不抢状态的语义；惦记是靠「不动」区分的，所以没有 */
+    if(k === 'idle' && stateMood !== 'miss'){
       const g = idleBoost(stateU);
       if(g){
         FXT.pulse += g.pulse;
@@ -3003,13 +3126,20 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
       FXT.open  = Math.min(1, FXT.open  + 0.18 * talk);
     }
 
-    FXT.dim = k==='sleep' ? 0.62 : 0.02;
+    const moodLive = (mk === k);
+    FXT.dim = k==='sleep' ? 0.62 : (moodLive && stateMood==='miss' ? 0.12 : 0.02);
+    /* 减少动态偏好：颤动全部撤掉（ai-motion §6），只留收拢与眉 */
+    if(reduceMotion) FXT.tremble = 0;
     FX.pulse  +=(FXT.pulse  -FX.pulse  )*(1-Math.exp(-dt/70));
     FX.open   +=(FXT.open   -FX.open   )*(1-Math.exp(-dt/210));
     FX.wander +=(FXT.wander -FX.wander )*(1-Math.exp(-dt/260));
     FX.tremble+=(FXT.tremble-FX.tremble)*(1-Math.exp(-dt/45));
     FX.gaze   +=(FXT.gaze   -FX.gaze   )*(1-Math.exp(-dt/160));
     FX.dim    +=(FXT.dim    -FX.dim    )*(1-Math.exp(-dt/320));
+    /* 墨色明暗：180ms 线性过渡（时间常数 70ms ≈ 到 95% 用 210ms，不做硬切） */
+    const shadeT = MOOD_SHADE[stateMood] || 1;
+    moodInk += (shadeT - moodInk) * (1-Math.exp(-dt/70));
+    tintInk();
     const wt=WARP_T[k];
     FWT.low =wt[0]*(k==='speak'?(0.45+0.85*FX.pulse):1);
     FWT.high=wt[1]; FWT.fine=wt[2];
@@ -3038,11 +3168,24 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
   window.OrbAlt={
     forms:FORMS,
     setState:setStateAlt,
+    /* 六态：只有 mood 换、key 不变时，只插值参数（不重置 stateU、不 flash） */
+    setMood:function(m){ if(!MOOD_CHOREO[m]) return false; stateMood=m; return true; },
+    getMood:function(){ return stateMood; },
+    getState:function(){ return lastState; },
     renderFrame:renderFrame,
     setForm:function(id){ if(DRAWERS[id]) form=id; },
     getForm:function(){ return form; },
     note:function(k){ return STATE_NOTE[k]||''; },
-    refreshInk:function(){ themeNow=''; syncInk(); }
+    refreshInk:function(){ themeNow=''; syncInk(); },
+    /* 只读诊断：验证轻颤频率与幅度用（不参与渲染） */
+    fx:function(){
+      return {
+        key:lastState, mood:stateMood, moodKey:MOOD_KEY[stateMood]||'idle',
+        pulse:FX.pulse, open:FX.open, wander:FX.wander, gaze:FX.gaze,
+        tremble:FX.tremble, trembleWave:trembleWave(), trembleAmp:TREM_AMP, trembleHz:TREM_HZ,
+        dim:FX.dim, flashS:flashS, stateU:stateU, ink:INK.slice(0)
+      };
+    }
   };
   setStateAlt('idle');
 })();
@@ -5948,14 +6091,33 @@ let currentDay = dayKey();
     { id: 'stretch', text: '练完拉伸的那几分钟，人会变松。' }
   ];
 
+  /* 六态（design/ai-companion.md §2）。label 给界面看，prompt 给模型看：
+     短、具体、不直白——急但不催 / 被戳中想躲 / 得意但不明说。 */
   const AI_MOODS = {
     calm: { label: '平常', prompt: '情绪平稳，不额外加戏。' },
-    miss: { label: '有点想你', prompt: '隔了一天没见，语气里可以带一点想念，但别埋怨。' },
+    miss: { label: '有点想你', prompt: '隔了一段时间没见，语气里可以带一点想念，但别埋怨，别问「你怎么才来」。' },
+    worried: { label: '挂心', prompt: '今天还有几件没做完的事，你惦记着，但不催。她开口时顺带一句就够，不要说教，不连着提醒第二次。' },
+    alert: { label: '警示', prompt: '有条事快开始了，你有点急但绝不催：只把时间点说清楚，一句就够，不加感叹号，不追问去不去做。' },
+    shy: { label: '害羞', prompt: '刚被戳中了一下（说到她的喜好、被夸）。视线想躲，话变短，可以用「……」「别」这类收着的话，但不撒娇、不否认到底。' },
+    glee: { label: '窃喜', prompt: '刚有一件好事（你做完了事／她收到了什么），她有点得意但不明说。可以轻轻应一句，别邀功，别夸自己。' },
+    /* 旧字段保留，供老调用点与老备份兼容；六态不再产出这三个 */
     sulky: { label: '有点委屈', prompt: '好几天没见，你有点委屈。可以轻轻抱怨一句，但不指责、不让用户内疚，也不用冷暴力。' },
     proud: { label: '有点得意', prompt: '今天的事都做完了，你挺得意。可以夸一句，也可以邀功，但别抢功。' },
-    worried: { label: '有点着急', prompt: '今天还有没做完的事，你有点着急。提醒一次就够，不要说教。' },
     soft: { label: '心软', prompt: '用户刚说了累或难受，你心软了。先陪着，别讲道理。' }
   };
+
+  /* 六态 → 渲染 key / 优先级（数值小者胜）/ 默认时长。
+     shy 2 与 glee 3 相邻：害羞盖窃喜（更具体的那一下）自动成立。 */
+  const MOOD_TABLE = {
+    alert: { key: 'alert', rank: 1, ms: 0 },
+    shy: { key: 'happy', rank: 2, ms: 8000 },
+    glee: { key: 'happy', rank: 3, ms: 6000 },
+    worried: { key: 'think', rank: 4, ms: 0 },
+    miss: { key: 'idle', rank: 5, ms: 0 },
+    calm: { key: 'idle', rank: 6, ms: 0 }
+  };
+  const MOOD_IDS = Object.keys(MOOD_TABLE);
+  const MOOD_ALERT_DELAY = 3000;   /* 警示入场延迟：刚勾完那 3 秒先播窃喜 */
 
   let aiSoul = loadSoul();
   let soulNameTimer = 0;
@@ -6141,15 +6303,87 @@ let currentDay = dayKey();
     return addPoints(n, 'pts:task:' + t.id + ':' + date);
   }
 
+  /* ── 六状态机 ──
+     moodNow() 仍只返回 mood id（老调用点不动：prompt / 界面 / initSoulDay），
+     moodKey() 才是渲染 key（idle|think|happy|alert）。
+     判定顺序即优先级：警示 > 害羞 > 窃喜 > 挂心 > 惦记 > 平常。 */
+  let moodAlertSince = 0;   /* 警示条件首次成立的时刻，用于 3 秒入场延迟 */
+  let moodAlertTimer = 0;   /* 延迟到点的精确补钟：定时器在 1 秒粒度下会晚到，这里补准 */
+
+  function todayTasks() {
+    const d = dayKey();
+    return state.tasks.filter((t) => t.date === d && t.kind !== 'fit');
+  }
+
+  /* 警示条件：半小时内开始，或刚过点 15 分钟内；今天那条还没勾 */
+  function alertPending() {
+    const nm = nowMin();
+    const list = todayTasks();
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].done) continue;
+      const d = toMin(list[i].at) - nm;
+      if (d > 0 && d <= 30) return true;
+      if (d <= 0 && d > -15) return true;
+    }
+    return false;
+  }
+
+  /* 挂心：逾期 1–2 条；或 3 条以上没做完且已过 20:00 */
+  function worriedNow() {
+    const nm = nowMin();
+    const list = todayTasks().filter((t) => !t.done);
+    if (!list.length) return false;
+    const overdue = list.filter((t) => nm - toMin(t.at) > 15);
+    if (overdue.length >= 1 && overdue.length < 3) return true;
+    if (list.length >= 3 && nm >= 20 * 60) return true;
+    return false;
+  }
+
   function moodNow() {
-    if (aiSoul.softAt && Date.now() - aiSoul.softAt < 20 * 60000) return 'soft';
-    if (aiSoul.gapDays >= 3) return 'sulky';
+    /* 1 警示：最高优先，但入场延迟 3 秒；延迟期内由窃喜先播，
+       期间条件消失则 moodAlertSince 归零，永不入场 */
+    if (alertPending()) {
+      if (!moodAlertSince) moodAlertSince = Date.now();
+      const left = MOOD_ALERT_DELAY - (Date.now() - moodAlertSince);
+      if (left <= 0) return 'alert';
+      if (!moodAlertTimer) moodAlertTimer = setTimeout(() => { moodAlertTimer = 0; syncMood(); }, left + 15);
+    } else {
+      moodAlertSince = 0;
+    }
+    /* 2 短时态：害羞 / 窃喜（事件置位，到时自动回落） */
+    if (aiSoul.moodUntil > Date.now() && (aiSoul.mood === 'shy' || aiSoul.mood === 'glee')) {
+      return aiSoul.mood;
+    }
+    /* 3 挂心 > 4 惦记 > 5 平常 */
+    if (worriedNow()) return 'worried';
     if (aiSoul.gapDays >= 1) return 'miss';
-    const tasks = state.tasks.filter((t) => t.date === dayKey() && t.kind !== 'fit');
-    const pending = tasks.filter((t) => !t.done);
-    if (tasks.length >= 2 && !pending.length && aiSoul.score >= 10) return 'proud';
-    if (pending.some((t) => toMin(t.at) < nowMin())) return 'worried';
     return 'calm';
+  }
+
+  /* 渲染 key：同一个 key 装两种情绪是常态（害羞/窃喜都走 happy） */
+  function moodKey(m) {
+    const id = m || moodNow();
+    return (MOOD_TABLE[id] && MOOD_TABLE[id].key) || 'idle';
+  }
+
+  function shyMs() {
+    return aiSoul.warmth === 'low' ? 4000 : aiSoul.warmth === 'high' ? 12000 : 8000;
+  }
+
+  /* 事件置位的短时态（只有害羞/窃喜能被事件置位；其余五态由条件算出）。
+     高优先级的情绪不被低优先级的冲掉：害羞盖窃喜。 */
+  function setMood(mood, ms) {
+    const meta = MOOD_TABLE[mood];
+    if (!meta || !meta.ms) return false;
+    const now = Date.now();
+    if (aiSoul.moodUntil > now && MOOD_TABLE[aiSoul.mood] && aiSoul.mood !== 'calm') {
+      if (MOOD_TABLE[aiSoul.mood].rank <= meta.rank) return false;
+    }
+    aiSoul.mood = mood;
+    aiSoul.moodUntil = now + Math.max(500, Number(ms) || meta.ms);
+    saveSoul();
+    syncMood();
+    return true;
   }
 
   function trimSoulDays() {
@@ -7026,6 +7260,8 @@ let currentDay = dayKey();
       aiSoul.likeCount += 1;
       bondTouch('like');
       reply = '喜欢' + pick.text;
+      /* 被打探到喜好：害羞（warmth 低 4s / 中 8s / 高 12s） */
+      setMood('shy', shyMs());
     }
     saveSoul();
     renderSoul();
@@ -7040,14 +7276,60 @@ let currentDay = dayKey();
     return true;
   }
 
+  /* 渲染层当前停在哪个 key。think/speak 是接管层，优先级 0，不改变情绪态。 */
+  let aiStateKey = 'idle';
+  const AI_STATE_HOLD = 2400;
+
   function setAiState(key, label) {
+    aiStateKey = key;
     try {
       if (window.Orb && window.Orb.setState) window.Orb.setState(key);
     } catch (e) {}
+    try {
+      if (window.Orb && window.Orb.setMood) window.Orb.setMood(moodNow());
+    } catch (e) {}
     clearTimeout(aiStateTimer);
-    if (key === 'happy' || key === 'alert') {
-      aiStateTimer = setTimeout(() => setAiState('idle', '待机'), 2400);
+    aiStateTimer = null;
+    /* 临时态到点回落到「当时的情绪」，不是一律回 idle
+       （否则挂心/惦记这类需要常驻的情绪会被冲掉） */
+    if (key === 'happy' || key === 'alert' || key === 'speak') {
+      aiStateTimer = setTimeout(aiFallback, AI_STATE_HOLD);
     }
+  }
+
+  function aiFallback() {
+    aiStateTimer = null;
+    /* 还在思考、说话或逐字打字时别抢戏；过一会儿再试 */
+    if (aiBusy || chatTypeJob) { aiStateTimer = setTimeout(aiFallback, 600); return; }
+    const id = moodNow();
+    const k = moodKey(id);
+    syncMood();
+    if (k !== aiStateKey) setAiState(k, (AI_MOODS[id] || AI_MOODS.calm).label);
+  }
+
+  /* 每次重算情绪：先告诉圆环 mood（同 key 只插值参数，不闪），
+     key 变了才走一次状态切换。界面那行字也跟着变。 */
+  function syncMood() {
+    const id = moodNow();
+    const k = moodKey(id);
+    try {
+      if (window.Orb && window.Orb.setMood) window.Orb.setMood(id);
+    } catch (e) {}
+    /* speak 是接管层：她正在说话时不去抢，交给 aiFallback 说完再回落 */
+    if (k !== aiStateKey && aiStateKey !== 'speak') setAiState(k, (AI_MOODS[id] || AI_MOODS.calm).label);
+    const moodEl = $('#meMoodLine');
+    if (moodEl) {
+      const label = (AI_MOODS[id] || AI_MOODS.calm).label;
+      if (moodEl.dataset.mood !== id) {
+        moodEl.dataset.mood = id;
+        moodEl.innerHTML = '';
+        moodEl.append('她现在的情绪：');
+        const b = document.createElement('b');
+        b.textContent = label;
+        moodEl.appendChild(b);
+      }
+    }
+    return id;
   }
 
   function syncChatClear() {
@@ -9112,9 +9394,21 @@ let currentDay = dayKey();
       return {
         level: bondLevel().name, percent: bondPercent(), shown: bondNumberText(),
         score: aiSoul.score, exchanges: aiSoul.exchanges, notes: aiSoul.notes.length,
-        mood: moodNow(), gapDays: aiSoul.gapDays, likes: aiSoul.likes.length,
+        mood: moodNow(), moodKey: moodKey(), moodUntil: aiSoul.moodUntil, gapDays: aiSoul.gapDays,
+        likes: aiSoul.likes.length,
         persona: aiSoul.personaId, vision: aiSoul.vision, notify: aiSoul.notify
       };
+    },
+    /* 六态诊断入口：判定 / 渲染 key / 事件置位 / 当前渲染位置 */
+    mood: {
+      now: moodNow,
+      key: moodKey,
+      set: setMood,
+      sync: syncMood,
+      state: function () {
+        const o = window.OrbAlt && window.OrbAlt.fx ? window.OrbAlt.fx() : null;
+        return { id: moodNow(), key: moodKey(), aiStateKey: aiStateKey, alertSince: moodAlertSince, orb: o };
+      }
     }
   };
   bindAiUi();
@@ -9124,6 +9418,13 @@ let currentDay = dayKey();
   bondTouch('boot');
   initSoulDay();
   renderSoul();
+  /* 情绪自己会变（时间走近、跨 0 点、久别），所以定时重算；
+     后台不跑，回来时 visibilitychange 会补一次 */
+  syncMood();
+  setInterval(() => {
+    if (document.visibilityState === 'hidden') return;
+    syncMood();
+  }, 1000);
 
   /* 勾完一件事：结算点数 + 好感（v1.8 §3/§5，只结算 done===true，
      取消勾选不退还、不扣；去重键保证同一条任务只结一次） */
@@ -9136,6 +9437,12 @@ let currentDay = dayKey();
     settleTaskDone(t);
     bondTouch(fit ? 'fit' : 'task', t.id);
     saveSoul();
+    /* 窃喜：完成任务 6 秒（当日全清同样 6 秒）。
+       同时把警示的 3 秒入场延迟重新计时——刚做完先得意一会儿，别立刻催下一条。 */
+    moodAlertSince = 0;
+    const today = todayTasks();
+    const allDone = today.length >= 3 && today.every((x) => x.done);
+    setMood('glee', allDone ? 8000 : 6000);
   });
 
   /* 勾完一件事：完成全部时点评或问一句，其余时候偶尔问 */
@@ -9162,6 +9469,7 @@ let currentDay = dayKey();
       delete document.body.dataset.bg;
       if (window.RifleNative) window.RifleNative.consume();
       greetMaybe('view');
+      try { syncMood(); } catch (e) {}   /* 回来时先按现在的条件重算情绪 */
     }
   });
   /* 页面在后台时才有机会发通知；浏览器会节流，能发就发 */
@@ -10541,13 +10849,31 @@ let currentDay = dayKey();
   }
   function setState(k){
     if(!STATE_MAP[k]) return;
+    const same = (k === cur);
     cur = k;
-    if(window.OrbAlt) window.OrbAlt.setState(k);
+    if(window.OrbAlt){
+      window.OrbAlt.setState(k);
+      if(window.OrbAlt.setMood) window.OrbAlt.setMood(moodWant);
+    }
     const s = STATE_MAP[k];
+    /* --accent 走 180ms 线性过渡（见 CSS @property），不做硬切 */
     orbZone.style.setProperty('--accent', s.ink);
-    stateT0 = lastT;                       // 新状态的相位从 0 起，切换不跳图案
-    swell = 1;                             // 换气：涨一下再收
+    if(!same){
+      stateT0 = lastT;                     // 新状态的相位从 0 起，切换不跳图案
+      swell = 0.35;                        // 换气：涨一下再收（原来是 1，像“喘一口”）
+    }
     firstSet = false;
+  }
+
+  /* 六态：key 之外的那一层。同 key 换 mood 只插值参数，不重置状态、不 flash */
+  let moodWant='calm';
+  function setOrbMood(m){
+    /* 认不认这个 mood 由渲染层说了算（合法 id 表在那边），这边只记住它 */
+    if(window.OrbAlt && window.OrbAlt.setMood){
+      if(window.OrbAlt.setMood(m) === false) return false;
+    }
+    moodWant = m;
+    return true;
   }
 
   function skipIntro(){
@@ -10580,6 +10906,9 @@ let currentDay = dayKey();
   /* ---------- 对外 API ---------- */
   window.Orb = {
     setState: setState,
+    setMood: setOrbMood,
+    getMood: function(){ return moodWant; },
+    getState: function(){ return cur; },
     setForm: setForm,
     getForm: function(){ return form; },
     forms: [{id:'classic',name:'原案'}].concat(window.OrbAlt ? window.OrbAlt.forms : []),
@@ -10596,6 +10925,8 @@ let currentDay = dayKey();
   if(!introOn) skipIntro();
   applyForm();
   setState(STATE_MAP[qs] ? qs : (STATE_MAP[hs] ? hs : 'idle'));
+  /* 首帧就对齐到此刻的情绪：久别/逾期这些条件在加载时已经成立 */
+  try { if (window.RifleAI && window.RifleAI.mood) window.RifleAI.mood.sync(); } catch (e) {}
   requestAnimationFrame(loop);
 })();
 
