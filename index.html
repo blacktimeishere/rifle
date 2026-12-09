@@ -774,6 +774,52 @@
   }
   #fTime:focus{outline:none;border-color:var(--ink)}
   .chips{display:flex;gap:5px;flex-wrap:wrap}
+  /* 更新说明：居中卡片，读完记下版本号 */
+  .ver-modal{
+    position:fixed;inset:0;z-index:200;display:grid;place-items:center;
+    padding:24px;background:var(--scrim);
+    opacity:0;transition:opacity .22s var(--ease);
+  }
+  .ver-modal.in{opacity:1}
+  .ver-modal[hidden]{display:none}
+  .ver-card{
+    width:min(420px,100%);max-height:76vh;overflow-y:auto;
+    background:var(--paper);border:1px solid var(--ink);
+    box-shadow:0 24px 60px rgba(0,0,0,.18);
+    transform:translateY(10px);transition:transform .24s var(--ease-out);
+  }
+  .ver-modal.in .ver-card{transform:none}
+  .ver-head{
+    display:flex;align-items:flex-start;gap:10px;
+    padding:16px 18px 12px;border-bottom:1px dashed var(--line-2);
+  }
+  .ver-head-txt{flex:1 1 auto;min-width:0}
+  .ver-k{
+    display:block;font-family:var(--font-mono);font-size:9px;letter-spacing:.18em;
+    color:var(--accent);margin-bottom:3px;
+  }
+  .ver-head h2{font-size:17px;font-weight:700;letter-spacing:-.01em}
+  .ver-list{list-style:none;margin:0;padding:14px 18px 6px}
+  .ver-list li{
+    position:relative;padding-left:16px;margin-bottom:9px;
+    font-size:12px;line-height:1.65;color:var(--ink-2);
+  }
+  .ver-list li::before{
+    content:"";position:absolute;left:2px;top:8px;
+    width:5px;height:5px;background:var(--accent);
+  }
+  .ver-foot{padding:6px 18px 18px}
+  .ver-foot .btn{width:100%}
+
+  /* 每周规则：多选星期 + 单双周 + 周次范围 */
+  .week-box{margin-top:12px;padding-top:11px;border-top:1px dashed var(--line-2)}
+  .week-box .field + .field{margin-top:10px}
+  .week-chips{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+  .week-chips .chip{height:34px;padding:0;justify-content:center;font-size:11px}
+  .week-hint{
+    margin:9px 0 0;font-family:var(--font-mono);font-size:9px;line-height:1.7;
+    color:var(--ink-4);letter-spacing:.02em;
+  }
   .chip{
     height:32px;padding:0 10px;border:1px solid var(--line-2);background:var(--card);
     font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;color:var(--ink-2);
@@ -1221,6 +1267,12 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
   .me-ai-toggle{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
   .me-ai-toggle:last-child{border-bottom:0;padding-bottom:2px}
   .me-toggle-txt{flex:1 1 auto;min-width:0}
+  .me-date{
+    flex:0 0 auto;height:32px;padding:0 8px;background:var(--card);
+    border:1px solid var(--line-2);font-family:var(--font-mono);
+    font-size:10px;color:var(--ink-2);color-scheme:light;
+  }
+  html[data-theme="night"] .me-date{color-scheme:dark}
   .me-toggle-txt b{display:block;font-size:12px;font-weight:600}
   .me-toggle-txt small{display:block;margin-top:2px;font-size:10px;line-height:1.55;color:var(--ink-4)}
   /* 角色与好感 */
@@ -1837,6 +1889,10 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
         <div class="me-item-txt"><b>新手教程</b><small>让圆球带你逛一遍</small></div>
         <button type="button" class="me-btn" id="meTourBtn">重看</button>
       </div>
+      <div class="me-item">
+        <div class="me-item-txt"><b>第 1 周从</b><small>固定安排和课表的周次都从这天起算</small></div>
+        <input type="date" class="me-date" id="meTermStart">
+      </div>
       <button type="button" class="me-item me-item--fold" id="meFormHead" aria-expanded="false" aria-controls="meFormPanel">
         <span class="me-item-txt"><b>首页形态</b><small>点开选择 · 十种形态</small></span>
         <span class="me-fold-cur" id="meFormCur">原案</span>
@@ -2164,6 +2220,24 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
   </div>
 </section>
 
+<div class="ver-modal" id="verModal" hidden>
+  <div class="ver-card" role="dialog" aria-modal="true" aria-labelledby="verTitle">
+    <div class="ver-head">
+      <div class="ver-head-txt">
+        <span class="ver-k">UPDATE</span>
+        <h2 id="verTitle">更新说明</h2>
+      </div>
+      <button class="icon-btn" id="verClose" type="button" aria-label="关闭">
+        <svg class="ico" aria-hidden="true" style="transform:rotate(45deg)"><use href="#i-plus"/></svg>
+      </button>
+    </div>
+    <ul class="ver-list" id="verList"></ul>
+    <div class="ver-foot">
+      <button class="btn btn--solid" id="verOk" type="button">知道了</button>
+    </div>
+  </div>
+</div>
+
 <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
   <div class="grip" aria-hidden="true"></div>
   <div class="sheet-head">
@@ -2210,6 +2284,21 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
     <div class="field">
       <span class="f-k">重复 REPEAT</span>
       <div class="chips" id="fRepeat"></div>
+    </div>
+    <div class="week-box" id="fWeekBox" hidden>
+      <div class="field">
+        <span class="f-k">哪几天 WEEKDAYS</span>
+        <div class="chips week-chips" id="fWeekdays"></div>
+      </div>
+      <div class="field">
+        <span class="f-k">单双周 PARITY</span>
+        <div class="chips" id="fParity"></div>
+      </div>
+      <div class="field-row">
+        <label class="field"><span class="f-k">起始周 FROM</span><input id="fFromWeek" type="number" min="1" max="60" placeholder="不限" inputmode="numeric"></label>
+        <label class="field"><span class="f-k">结束周 TO</span><input id="fToWeek" type="number" min="1" max="60" placeholder="不限" inputmode="numeric"></label>
+      </div>
+      <p class="week-hint" id="fWeekHint"></p>
     </div>
     <label class="field">
       <span class="f-k">备注 NOTE <em>可选</em></span>
@@ -2961,9 +3050,27 @@ function relText(min) {
 }
 
 /* ── 状态 ── */
+/* ── 版本与更新说明 ──
+   发版时只改这两处：APP_VER 与 build.gradle 的 versionName 保持一致，
+   CHANGELOG 里补一条。启动时若记录的版本不同，就弹一次。 */
+const APP_VER = '1.7';
+const CHANGELOG = {
+  '1.7': {
+    title: '每周固定安排',
+    items: [
+      '固定安排可以一次选好几天，比如每周一三五',
+      '支持单双周：每周 / 单周 / 双周',
+      '能限定只上第几周到第几周，课表导入也适用',
+      '「我的 → 偏好设置」里可以设第 1 周从哪天算起',
+      '以后每次更新都会弹一次说明，告诉你改了什么'
+    ]
+  }
+};
+const VER_SEEN_KEY = 'rifle-seen-ver';
+
 /* 兼容 v1：tasks / routines 字段与旧版完全一致；新增字段均为可选，读取时补默认值。 */
 const emptyFitness = () => ({ lib: [], templates: {}, picks: {}, mode: 'plan', journal: [] });
-let state = { tasks: [], routines: [], skips: [], fitness: emptyFitness() };
+let state = { tasks: [], routines: [], skips: [], fitness: emptyFitness(), termStart: '' };
 let theme = 'paper';
 let editing = null;      // 正在编辑的任务 id，null = 新建
 let draft = { at: '09:00', dur: 30, area: 'body', repeat: 'once', weekday: 1, subs: [] };
@@ -2973,13 +3080,57 @@ let storageWarned = false;
 
 /* 上线版：首次打开是干净的空表，不预置任何演示任务 */
 
-function activeOn(repeat, d, weekday) {
+/* ── 周期规则：多选星期 + 单双周 + 起止周 ── */
+function mondayOf(d) {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const wd = x.getDay();                 /* 0 = 周日 */
+  x.setDate(x.getDate() - (wd === 0 ? 6 : wd - 1));
+  return x;
+}
+/* 第 1 周从「学期起始日」算起，默认本周一 */
+function termStartDate() {
+  const s = state.termStart;
+  if (DATE_RE.test(String(s || ''))) {
+    const d = new Date(s + 'T00:00:00');
+    if (!Number.isNaN(d.getTime())) return d;
+  }
+  return mondayOf(new Date());
+}
+function weekIndex(d) {
+  const base = termStartDate();
+  const cur = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.floor((cur - base) / 604800000) + 1;
+}
+function routineWeekdays(r) {
+  const list = Array.isArray(r.weekdays)
+    ? r.weekdays.map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6)
+    : [];
+  return list.length ? list : [normWeekday(r.weekday)];
+}
+
+function activeOn(r, d) {
   const wd = d.getDay();
-  if (repeat === 'daily') return true;
-  if (repeat === 'weekly') return Number(weekday) === wd;
-  if (repeat === 'weekday') return wd >= 1 && wd <= 5;
-  if (repeat === 'weekend') return wd === 0 || wd === 6;
-  return false;
+  const repeat = r.repeat || 'once';
+  let dayOk = false;
+  if (repeat === 'daily') dayOk = true;
+  else if (repeat === 'weekday') dayOk = wd >= 1 && wd <= 5;
+  else if (repeat === 'weekend') dayOk = wd === 0 || wd === 6;
+  else if (repeat === 'weekly') dayOk = routineWeekdays(r).includes(wd);
+  if (!dayOk) return false;
+
+  /* 起止周：按日期比较，空表示不限 */
+  const k = dayKey(d);
+  if (r.from && k < r.from) return false;
+  if (r.to && k > r.to) return false;
+
+  /* 单双周：按相对学期起始日的周次算 */
+  if (r.parity === 'odd' || r.parity === 'even') {
+    const w = weekIndex(d);
+    const odd = ((w % 2) + 2) % 2 === 1;
+    if (r.parity === 'odd' && !odd) return false;
+    if (r.parity === 'even' && odd) return false;
+  }
+  return true;
 }
 function normWeekday(v) {
   const n = Number(v);
@@ -3004,8 +3155,9 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const IMG_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,/;
 
 function normalizeState(raw) {
-  const out = { tasks: [], routines: [], skips: [], fitness: emptyFitness() };
+  const out = { tasks: [], routines: [], skips: [], fitness: emptyFitness(), termStart: '' };
   if (!raw || typeof raw !== 'object') return out;
+  out.termStart = DATE_RE.test(String(raw.termStart || '')) ? raw.termStart : '';
 
   out.routines = (Array.isArray(raw.routines) ? raw.routines : [])
     .filter((r) => r && typeof r === 'object' && TIME_RE.test(String(r.at || '')))
@@ -3013,7 +3165,13 @@ function normalizeState(raw) {
       id: String(r.id || uid()), at: r.at,
       dur: normNum(r.dur, 30, 5, 240), title: String(r.title || '').slice(0, 30),
       area: normArea(r.area), repeat: normRepeat(r.repeat),
-      weekday: normWeekday(r.weekday), important: !!r.important,
+      weekday: normWeekday(r.weekday),
+      weekdays: (Array.isArray(r.weekdays) ? r.weekdays : [])
+        .map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6).slice(0, 7),
+      parity: (r.parity === 'odd' || r.parity === 'even') ? r.parity : 'all',
+      from: DATE_RE.test(String(r.from || '')) ? r.from : '',
+      to: DATE_RE.test(String(r.to || '')) ? r.to : '',
+      important: !!r.important,
       subs: normSubs(r.subs)
     })).filter((r) => r.title);
 
@@ -3100,7 +3258,7 @@ function materialize(dateStr) {
   const d = new Date(dateStr + 'T00:00:00');
   if (Number.isNaN(d.getTime())) return;
   state.routines.forEach((r) => {
-    if (!activeOn(r.repeat, d, r.weekday)) return;
+    if (!activeOn(r, d)) return;
     if (state.skips.some((s) => s.date === dateStr && s.rid === r.id)) return;
     if (state.tasks.some((t) => t.date === dateStr && t.rid === r.id)) return;
     state.tasks.push({
@@ -3721,6 +3879,44 @@ function buildChips() {
     `<button class="chip cn" type="button" data-area="${a.id}" aria-pressed="false">${a.cn}</button>`).join('');
   $('#fRepeat').innerHTML = REPEATS.map((r) =>
     `<button class="chip cn" type="button" data-rep="${r.id}" aria-pressed="false">${r.cn}</button>`).join('');
+  const WD = ['日', '一', '二', '三', '四', '五', '六'];
+  $('#fWeekdays').innerHTML = [1, 2, 3, 4, 5, 6, 0].map((n) =>
+    `<button class="chip" type="button" data-wd="${n}" aria-pressed="false">${WD[n]}</button>`).join('');
+  $('#fParity').innerHTML = [['all', '每周'], ['odd', '单周'], ['even', '双周']].map(([id, cn]) =>
+    `<button class="chip cn" type="button" data-parity="${id}" aria-pressed="${id === 'all'}">${cn}</button>`).join('');
+}
+
+/* 周次 ↔ 日期：第 n 周的周一 / 周日 */
+function weekToDate(n, isEnd) {
+  const d = new Date(termStartDate());
+  d.setDate(d.getDate() + (n - 1) * 7 + (isEnd ? 6 : 0));
+  return dayKey(d);
+}
+
+/* 选「每周」时展开细则，其余重复方式不需要 */
+function syncWeekBox() {
+  const box = $('#fWeekBox');
+  if (!box) return;
+  const show = draft.repeat === 'weekly';
+  box.hidden = !show;
+  if (!show) return;
+  /* 不能用 [1] 兜底：界面显示选中而 draft 是空的话，点一下反而会取消 */
+  const list = Array.isArray(draft.weekdays) ? draft.weekdays : [];
+  $$('#fWeekdays .chip').forEach((c) => {
+    c.setAttribute('aria-pressed', String(list.includes(Number(c.dataset.wd))));
+  });
+  $$('#fParity .chip').forEach((c) => {
+    c.setAttribute('aria-pressed', String((draft.parity || 'all') === c.dataset.parity));
+  });
+  const f = $('#fFromWeek'), t = $('#fToWeek');
+  if (f) f.value = draft.fromWeek || '';
+  if (t) t.value = draft.toWeek || '';
+  const hint = $('#fWeekHint');
+  if (hint) {
+    const base = termStartDate();
+    const w = weekIndex(new Date());
+    hint.textContent = `第 1 周从 ${base.getMonth() + 1}月${base.getDate()}日 起算，今天是第 ${w} 周。留空表示不限周次。`;
+  }
 }
 
 function pickChip(sel, attr, value) {
@@ -3788,18 +3984,28 @@ function openSheet(taskId = null, presetHour = null) {
     $('#fTitle').value = t.title;
     $('#fTime').value = t.at;
     $('#fNote').value = t.note || '';
-    draft = { at: t.at, dur: t.dur, area: t.area, repeat: rid ? rid.repeat : 'once', weekday: rid ? normWeekday(rid.weekday) : 1, subs: normSubs(t.subs) };
+    draft = {
+      at: t.at, dur: t.dur, area: t.area,
+      repeat: rid ? rid.repeat : 'once',
+      weekday: rid ? normWeekday(rid.weekday) : 1,
+      weekdays: rid ? routineWeekdays(rid) : [],
+      parity: rid ? (rid.parity || 'all') : 'all',
+      fromWeek: rid && rid.from ? String(weekIndex(new Date(rid.from + 'T00:00:00'))) : '',
+      toWeek: rid && rid.to ? String(weekIndex(new Date(rid.to + 'T00:00:00'))) : '',
+      subs: normSubs(t.subs)
+    };
   } else {
     const h = presetHour == null ? Math.min(23, new Date().getHours()) : presetHour;
     const at = presetHour == null ? fromMin(Math.ceil(nowMin() / 15) * 15) : `${pad2(h)}:00`;
     $('#fTitle').value = '';
     $('#fTime').value = at;
     $('#fNote').value = '';
-    draft = { at, dur: 30, area: 'body', repeat: 'once', weekday: 1, subs: [] };
+    draft = { at, dur: 30, area: 'body', repeat: 'once', weekday: 1, weekdays: [], parity: 'all', fromWeek: '', toWeek: '', subs: [] };
   }
   pickChip('#fDur', 'dur', draft.dur);
   pickChip('#fArea', 'area', draft.area);
   pickChip('#fRepeat', 'rep', draft.repeat);
+  syncWeekBox();
   renderSubEditor();
 
   clearTimeout(sheetTimer); // 快速连续开合时，避免上一次的延时把新面板藏掉
@@ -3837,6 +4043,15 @@ function saveSheet() {
   const dur = Number($('#fDur .chip[aria-pressed="true"]')?.dataset.dur || draft.dur);
   const area = $('#fArea .chip[aria-pressed="true"]')?.dataset.area || draft.area;
   const repeat = $('#fRepeat .chip[aria-pressed="true"]')?.dataset.rep || 'once';
+  /* 每周细则：哪几天、单双周、第几周到第几周 */
+  const weekdays = $$('#fWeekdays .chip[aria-pressed="true"]').map((c) => Number(c.dataset.wd));
+  const parity = $('#fParity .chip[aria-pressed="true"]')?.dataset.parity || 'all';
+  const fromW = Number(($('#fFromWeek') || {}).value) || 0;
+  const toW = Number(($('#fToWeek') || {}).value) || 0;
+  const from = fromW > 0 ? weekToDate(fromW, false) : '';
+  const to = toW > 0 ? weekToDate(toW, true) : '';
+  if (repeat === 'weekly' && !weekdays.length) { toast('至少选一天'); return; }
+  if (from && to && from > to) { toast('结束周不能早于起始周'); return; }
   const important = $('#fImportant').checked;
   const note = ($('#fNote').value || '').trim().slice(0, 200);
   const syncTpl = !$('#fSyncWrap').hidden && $('#fSync').checked;
@@ -3877,7 +4092,15 @@ function saveSheet() {
       const r = state.routines.find((x) => x.id === t.rid);
       if (r && repeat !== r.repeat) {
         if (repeat === 'once') { t.rid = null; toast('这件事从模板里拿出来，只留在今天'); }
-        else { r.repeat = repeat; toast('重复规则已更新'); }
+        else {
+          r.repeat = repeat;
+          r.weekdays = weekdays;
+          r.parity = parity;
+          r.from = from;
+          r.to = to;
+          if (weekdays.length) r.weekday = weekdays[0];
+          toast('重复规则已更新');
+        }
       }
     }
     persist(); render(); closeSheet();
@@ -3890,8 +4113,12 @@ function saveSheet() {
       order: null, subs: normSubs(draft.subs)
     });
   } else {
-    const r = { id: uid(), at, dur, title, area, repeat, weekday: normWeekday(draft.weekday), important,
-      subs: normSubs(draft.subs).map((s) => ({ id: uid(), title: s.title, done: false })) };
+    const r = {
+      id: uid(), at, dur, title, area, repeat,
+      weekday: weekdays.length ? weekdays[0] : normWeekday(draft.weekday),
+      weekdays, parity, from, to, important,
+      subs: normSubs(draft.subs).map((s) => ({ id: uid(), title: s.title, done: false }))
+    };
     state.routines.push(r);
     state.tasks.push({
       id: uid(), date: viewDay, rid: r.id, at, dur, title, area, done: false, doneAt: null, important, note,
@@ -4335,6 +4562,23 @@ function renderMe() {
     <div class="me-stat"><b>${streak}<small>天</small></b><span>连续达标</span></div>`;
   const night = document.documentElement.getAttribute('data-theme') === 'night';
   $('#meThemeBtn').textContent = night ? '纸张' : '夜间';
+
+  /* 第 1 周起始日：改完只影响之后的铺排，已生成的任务不动 */
+  const term = $('#meTermStart');
+  if (term) {
+    term.value = dayKey(termStartDate());
+    if (!term.dataset.bound) {
+      term.dataset.bound = '1';
+      term.addEventListener('change', () => {
+        const v = term.value;
+        if (!DATE_RE.test(v)) { term.value = dayKey(termStartDate()); return; }
+        state.termStart = v;
+        persist();
+        toast('第 1 周改成 ' + v.slice(5).replace('-', ' / ') + '，之后铺的安排按新周次算');
+        render();
+      });
+    }
+  }
   syncOrbFormUI();
   if (window.renderAiConfig) window.renderAiConfig();
 }
@@ -4450,9 +4694,26 @@ document.addEventListener('click', (e) => {
     const group = chip.parentElement.id;
     if (chip.dataset.dur) draft.dur = Number(chip.dataset.dur);
     if (chip.dataset.area) draft.area = chip.dataset.area;
-    if (chip.dataset.rep) draft.repeat = chip.dataset.rep;
+    if (chip.dataset.rep) { draft.repeat = chip.dataset.rep; syncWeekBox(); }
     $$('#' + group + ' .chip').forEach((c) => c.setAttribute('aria-pressed', 'false'));
     chip.setAttribute('aria-pressed', 'true');
+    return;
+  }
+  /* 星期是多选，不能走上面的单选逻辑 */
+  const wdChip = e.target.closest('#fWeekdays .chip');
+  if (wdChip) {
+    const n = Number(wdChip.dataset.wd);
+    const on = wdChip.getAttribute('aria-pressed') === 'true';
+    draft.weekdays = Array.isArray(draft.weekdays) ? draft.weekdays.slice() : [];
+    if (on) draft.weekdays = draft.weekdays.filter((x) => x !== n);
+    else if (!draft.weekdays.includes(n)) draft.weekdays.push(n);
+    wdChip.setAttribute('aria-pressed', String(!on));
+    return;
+  }
+  const parChip = e.target.closest('#fParity .chip');
+  if (parChip) {
+    draft.parity = parChip.dataset.parity || 'all';
+    $$('#fParity .chip').forEach((c) => c.setAttribute('aria-pressed', String(c === parChip)));
     return;
   }
   if (e.target.closest('#sheetClose')) { closeSheet(); return; }
@@ -7972,6 +8233,44 @@ let currentDay = dayKey();
     });
 
     bindAvatarEditor();
+
+    /* ── 更新说明：读完记下版本，下次发版再弹 ── */
+    (function initVersionNote() {
+      const modal = $('#verModal'), list = $('#verList'), title = $('#verTitle');
+      if (!modal) return;
+
+      const close = () => {
+        if (modal.hidden) return;
+        modal.classList.remove('in');
+        setTimeout(() => { modal.hidden = true; }, 220);
+        try { localStorage.setItem(VER_SEEN_KEY, APP_VER); } catch (e) {}
+      };
+
+      const open = (entry) => {
+        if (title) title.textContent = '更新到 ' + APP_VER + ' · ' + entry.title;
+        if (list) list.innerHTML = entry.items.map((t) => `<li>${esc(t)}</li>`).join('');
+        modal.hidden = false;
+        requestAnimationFrame(() => modal.classList.add('in'));
+      };
+
+      const ok = $('#verOk'), x = $('#verClose');
+      if (ok) ok.addEventListener('click', close);
+      if (x) x.addEventListener('click', close);
+      modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+
+      const run = () => {
+        const entry = CHANGELOG[APP_VER];
+        if (!entry) return;
+        let seen = '';
+        try { seen = localStorage.getItem(VER_SEEN_KEY) || ''; } catch (e) {}
+        if (seen === APP_VER) return;
+        /* 引导还在跑就先等，别两层盖在一起 */
+        const tour = $('#tour');
+        if (tour && !tour.hidden) { setTimeout(run, 1200); return; }
+        open(entry);
+      };
+      setTimeout(run, 1600);
+    })();
     renderAvatarUI();
     Object.keys(aiDirty).forEach((id) => {
       const el = document.getElementById(id);
@@ -8052,7 +8351,7 @@ let currentDay = dayKey();
       });
       /* 未来的重复任务还没铺开，按模板补上，否则日历里只剩今天 */
       state.routines.forEach((r) => {
-        if (!activeOn(r.repeat, d, r.weekday)) return;
+        if (!activeOn(r, d)) return;
         if (state.skips.some((s) => s.date === date && s.rid === r.id)) return;
         if (onDay.some((t) => t.rid === r.id)) return;
         out.push({ id: 'r' + r.id, date: date, at: r.at, dur: r.dur, title: r.title });
@@ -8957,6 +9256,7 @@ let currentDay = dayKey();
       const r = {
         id: uid(), at: it.at, dur: it.dur, title: it.title,
         area: 'learn', repeat: 'weekly', weekday: it.weekday,
+        weekdays: [it.weekday], parity: 'all', from: '', to: '',
         important: false, fromTable: true
       };
       state.routines.push(r);
