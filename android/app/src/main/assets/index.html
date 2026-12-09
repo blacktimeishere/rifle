@@ -187,6 +187,36 @@
 
   /* ── 主视觉 ── */
   .hero{padding:22px 0 4px}
+  /* 本周条：一眼看七天，点一下就跳过去 */
+  .weekbar{
+    display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;
+    margin-top:11px;
+  }
+  .week-cell{
+    display:flex;flex-direction:column;align-items:center;gap:3px;
+    padding:6px 0 5px;border:1px solid var(--line);background:var(--card);
+    font-family:var(--font-mono);font-size:9px;line-height:1;
+    color:var(--ink-4);letter-spacing:0;
+    transition:border-color .14s var(--ease),background .14s var(--ease),color .14s var(--ease);
+  }
+  .week-cell span{font-size:9px}
+  .week-cell b{
+    font-family:var(--font-sans);font-size:13px;font-weight:600;
+    color:var(--ink-2);font-variant-numeric:tabular-nums;
+  }
+  .week-cell i{
+    width:4px;height:4px;border-radius:50%;
+    background:var(--accent);opacity:.55;
+  }
+  .week-cell i.is-done{opacity:.22}
+  .week-cell i.is-empty{visibility:hidden}
+  .week-cell:hover{border-color:var(--line-3)}
+  .week-cell[aria-current="true"]{border-color:var(--accent)}
+  .week-cell[aria-current="true"] b{color:var(--accent)}
+  .week-cell.is-today{background:var(--ink);border-color:var(--ink)}
+  .week-cell.is-today b,.week-cell.is-today span{color:var(--paper)}
+  .week-cell.is-today i{background:var(--paper);opacity:.7}
+
   .hero-k{
     display:flex;align-items:center;gap:8px;flex-wrap:wrap;
     font-family:var(--font-mono);font-size:9px;letter-spacing:.18em;
@@ -384,6 +414,11 @@
   .cell.is-done{background:var(--cell-done);border-color:var(--cell-done)}
   .cell.is-done b{color:#ffffff}
   .cell.is-done .dots i{background:#ffffff;opacity:.42}
+  /* 同一时段排了两件且时间重叠：右上角切一个小三角 */
+  .cell.is-clash::after{
+    content:"";position:absolute;right:0;top:0;
+    border-top:7px solid var(--accent);border-left:7px solid transparent;
+  }
   .cell.is-now{border-color:var(--accent);border-width:2px}
   .cell.is-now b{color:var(--accent);font-weight:700}
   .cell.is-now.is-done{background:var(--accent);border-color:var(--accent)}
@@ -485,6 +520,7 @@
     display:inline-flex;align-items:center;gap:3px;
     padding:0 4px;border:1px solid var(--line-2);line-height:1.5;
   }
+  .row-meta .rep--warn{color:var(--accent);border-color:var(--accent);letter-spacing:.02em}
   .box{
     width:20px;height:20px;border:1px solid var(--line-3);display:grid;place-items:center;
     color:transparent;justify-self:end;
@@ -1655,6 +1691,7 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
       <button type="button" class="day-step" id="dayNext" aria-label="后一天">›</button>
       <button type="button" class="day-today" id="dayToday">回到今天</button>
     </p>
+    <div class="weekbar" id="weekBar" role="group" aria-label="本周七天，点一天跳过去"></div>
     <h1 class="hero-line" id="heroTitle">
       <span class="h-lbl">今天还剩</span>
       <span class="hero-num" id="heroNum">00</span>
@@ -3053,8 +3090,16 @@ function relText(min) {
 /* ── 版本与更新说明 ──
    发版时只改这两处：APP_VER 与 build.gradle 的 versionName 保持一致，
    CHANGELOG 里补一条。启动时若记录的版本不同，就弹一次。 */
-const APP_VER = '1.7';
+const APP_VER = '1.8';
 const CHANGELOG = {
+  '1.8': {
+    title: '日程页更顺眼',
+    items: [
+      '顶部多了一条「本周」：七天一眼看全，点哪天直接跳过去',
+      '周条上的点会分状态——还有事没做是实心，全做完了变淡',
+      '同一时段排了两件、时间真的撞上时，格子上有角标，清单里也会标「时间重叠」'
+    ]
+  },
   '1.7': {
     title: '每周固定安排',
     items: [
@@ -3469,6 +3514,36 @@ document.addEventListener('click', (ev) => {
   }
 });
 
+/* 本周条：周一到周日一眼看全，点哪天就跳哪天 */
+function renderWeekBar() {
+  const box = $('#weekBar');
+  if (!box) return;
+  const base = new Date(viewDay + 'T00:00:00');
+  if (Number.isNaN(base.getTime())) return;
+  const mon = mondayOf(base);
+  const today = dayKey();
+  const WD = ['一', '二', '三', '四', '五', '六', '日'];
+  let html = '';
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(mon);
+    d.setDate(mon.getDate() + i);
+    const k = dayKey(d);
+    const list = state.tasks.filter((t) => t.date === k);
+    const n = list.length;
+    const left = list.filter((t) => !t.done).length;
+    const cls = ['week-cell'];
+    if (k === today) cls.push('is-today');
+    /* 点：还有没做的实心，全做完的淡掉，空的占位不可见 */
+    const dot = !n ? '<i class="is-empty"></i>'
+      : (left ? '<i></i>' : '<i class="is-done"></i>');
+    html += `<button class="${cls.join(' ')}" type="button" data-day="${k}"`
+      + (k === viewDay ? ' aria-current="true"' : '')
+      + ` aria-label="${d.getMonth() + 1}月${d.getDate()}日，${n} 件事${left ? '，还有 ' + left + ' 件没做' : ''}">`
+      + `<span>${WD[i]}</span><b>${d.getDate()}</b>${dot}</button>`;
+  }
+  box.innerHTML = html;
+}
+
 /* 日期条：显示当前查看的日期，今天时不出现「回到今天」 */
 function renderDayBar() {
   const today = dayKey();
@@ -3482,6 +3557,7 @@ function renderDayBar() {
   if (gt) gt.textContent = isToday ? '今天二十四格' : viewDay.slice(5) + ' 二十四格';
   const lt = $('#listTitle');
   if (lt) lt.textContent = isToday ? '今日清单' : viewDay.slice(5) + ' 清单';
+  renderWeekBar();
   /* 翻到两端就把箭头置灰，避免「点了没反应」 */
   const prev = $('#dayPrev'), next = $('#dayNext');
   if (next) next.disabled = viewDay >= dayKey(new Date(Date.now() + 90 * 864e5));
@@ -3536,6 +3612,17 @@ function buildMeter(el, total, on, accent) {
   el.innerHTML = html;
 }
 
+/* 同一小时里两件事时间上真的重叠，才算撞车 */
+function hourClash(list, h) {
+  const inHour = tasksInHour(h, list);
+  if (inHour.length < 2) return false;
+  const s = inHour.slice().sort((a, b) => toMin(a.at) - toMin(b.at));
+  for (let i = 1; i < s.length; i++) {
+    if (toMin(s[i - 1].at) + (s[i - 1].dur || 30) > toMin(s[i].at)) return true;
+  }
+  return false;
+}
+
 function renderGrid(list = tasksOf(viewDay)) {
   const nowH = viewDay === dayKey() ? new Date().getHours() : -1;
   let html = '';
@@ -3548,12 +3635,14 @@ function renderGrid(list = tasksOf(viewDay)) {
       inHour.length ? (done ? 'is-done' : 'is-plan') : '',
       part ? 'is-part' : '',
       h === nowH ? 'is-now' : '',
-      done && h === nowH ? 'is-done' : ''
+      done && h === nowH ? 'is-done' : '',
+      hourClash(list, h) ? 'is-clash' : ''
     ].filter(Boolean).join(' ');
     const dots = inHour.length
       ? `<span class="dots" aria-hidden="true">${Array.from({ length: Math.min(inHour.length, 3) }, () => '<i></i>').join('')}</span>`
       : '';
-    const label = `${pad2(h)} 点，${inHour.length ? inHour.length + ' 件事' + (done ? '，已全部完成' : '') : '空着'}`;
+    const clash = hourClash(list, h);
+    const label = `${pad2(h)} 点，${inHour.length ? inHour.length + ' 件事' + (done ? '，已全部完成' : '') + (clash ? '，时间有重叠' : '') : '空着'}`;
     html += `<button class="cell ${cls}" type="button" data-hour="${h}" aria-label="${label}"><b>${pad2(h)}</b>${dots}</button>`;
   }
   $('#grid24').innerHTML = html;
@@ -3605,6 +3694,16 @@ function sortedForList(list) {
     return baseTaskCompare(a, b);
   });
 }
+/* 和同一天里别的事时间上真的压到了 */
+function overlapsOther(t) {
+  const s0 = toMin(t.at), e0 = s0 + (t.dur || 30);
+  return tasksOf(t.date).some((o) => {
+    if (!o || o.id === t.id) return false;
+    const s1 = toMin(o.at), e1 = s1 + (o.dur || 30);
+    return s1 < e0 && e1 > s0;
+  });
+}
+
 function taskRowHtml(t) {
   const area = AREAS.find((a) => a.id === t.area);
   const rid = t.rid ? state.routines.find((r) => r.id === t.rid) : null;
@@ -3631,7 +3730,7 @@ function taskRowHtml(t) {
       <span class="row-t">${t.at}<small>${t.dur} 分</small></span>
       <span class="row-txt">
         <b>${esc(t.title)}${t.important ? '<span class="star-tag" aria-label="重要">★</span>' : ''}</b>
-        <span class="row-meta"><i aria-hidden="true"></i>${area ? area.cn : '其他'}${t.kind === 'fit' ? '<span class="rep">训练</span>' : ''}${repShort ? `<span class="rep">${repShort}</span>` : ''}</span>
+        <span class="row-meta"><i aria-hidden="true"></i>${area ? area.cn : '其他'}${t.kind === 'fit' ? '<span class="rep">训练</span>' : ''}${repShort ? `<span class="rep">${repShort}</span>` : ''}${overlapsOther(t) ? '<span class="rep rep--warn">时间重叠</span>' : ''}</span>
         ${t.note ? `<span class="row-note">${esc(t.note)}</span>` : ''}
         ${subBar}
       </span>
@@ -4626,6 +4725,17 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('#meRoleHead')) {
     const head = $('#meRoleHead');
     setMeFold('meRoleHead', 'meRolePanel', head.getAttribute('aria-expanded') !== 'true');
+    return;
+  }
+  const wcell = e.target.closest('#weekBar .week-cell');
+  if (wcell && wcell.dataset.day) {
+    const k = wcell.dataset.day;
+    if (k !== viewDay) {
+      viewDay = k;
+      if (k >= dayKey()) materialize(k);   /* 未来的固定安排要先铺出来 */
+      persist();
+      render();
+    }
     return;
   }
   const cell = e.target.closest('.cell');
