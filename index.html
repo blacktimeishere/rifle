@@ -1831,6 +1831,36 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
 
   /* 主题切换：圆形揭示的过渡由 JS 用 View Transitions 驱动，这里关掉默认交叉淡入 */
   ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+
+  /* ══ 动效体系 v1.14：时长分档 + 补齐状态过渡 ═══════════════
+     分档：按压 .12s · 悬停/颜色 .14–.18s · 组件状态 .24s · 视图入场 .36s · 容器 .3–.5s
+     原则：进场要轻、状态变化要顺、按压要快回；全部走 --ease / --ease-out */
+
+  /* 输入框：边框/底色/阴影走同一档过渡，focus 不跳 */
+  input,textarea,select{
+    transition:border-color .18s var(--ease),background-color .18s var(--ease),box-shadow .18s var(--ease),color .18s var(--ease);
+  }
+
+  /* 进度条：格子只切类名，颜色/明暗平滑过渡；进场点亮仍由 dv-lit 负责 */
+  .meter-bar i{
+    transition:background .42s var(--ease),opacity .3s var(--ease),transform .32s var(--ease-out);
+  }
+
+  /* 补齐之前只有 hover 没有按压的控件 */
+  .row-main{transition:background .14s var(--ease)}
+  .row-main:active{background:var(--accent-wash)}
+  .cell{transition:background .14s var(--ease),border-color .14s var(--ease),color .14s var(--ease),transform .12s var(--ease)}
+  .cell:active{transform:scale(.95)}
+  .chip{transition:background .14s var(--ease),color .14s var(--ease),border-color .14s var(--ease),transform .12s var(--ease)}
+  .me-form-chip{transition:background .16s var(--ease),color .16s var(--ease),border-color .16s var(--ease),transform .12s var(--ease)}
+  .me-form-chip:active{transform:scale(.95)}
+  .me-item--fold{transition:background .16s var(--ease)}
+  .me-item--fold:active{background:var(--accent-wash)}
+  .icon-btn{transition:background .16s var(--ease),color .16s var(--ease),border-color .16s var(--ease),transform .12s var(--ease)}
+  .me-btn{transition:border-color .16s var(--ease),color .16s var(--ease),background .16s var(--ease),transform .12s var(--ease)}
+
+  /* 进场编排收尾：让 dv-in 与 viewShift 共用同一根缓动，收尾更整 */
+  .view{animation-timing-function:var(--ease-out)}
 </style>
 </head>
 <body>
@@ -3483,13 +3513,23 @@ function relText(min) {
 /* ── 版本与更新说明 ──
    发版时只改这两处：APP_VER 与 build.gradle 的 versionName 保持一致，
    CHANGELOG 里补一条。启动时若记录的版本不同，就弹一次。 */
-const APP_VER = '1.13.0';
+const APP_VER = '1.14.0';
 /* 版本号三段：主.次.修订
    - 修订（1.9.1）只修 bug，不发新包也行，发了也不弹
    - 次（2.0.0）加了能感知到的东西，才写进 CHANGELOG、才弹
    - 主（2.0.0）整体重做
    CHANGELOG 里没有当前版本号时，弹窗自动跳过。 */
 const CHANGELOG = {
+  '1.14.0': {
+    title: '全站动效打磨',
+    items: [
+      '进度条变化改成先平滑过渡，不再整条重新亮一遍',
+      '日程格子、任务行、首页形态选项补上了按下回弹',
+      '输入框聚焦时边框和底色平滑过渡，不跳',
+      '回到首页有入场编排；我的页统计卡片会一张张错峰进来',
+      '全部动效统一了节奏——按压快、过渡顺、入场轻'
+    ]
+  },
   '1.13.0': {
     title: '纸面质感与动效',
     items: [
@@ -4070,12 +4110,19 @@ function renderHero(list = todayTasks()) {
 }
 
 function buildMeter(el, total, on, accent) {
-  let html = '';
-  for (let i = 0; i < total; i++) {
-    const cls = i < on ? (accent ? 'on a' : 'on') : '';
-    html += `<i class="${cls}"></i>`;
+  if (!el) return;
+  /* 原地切类名而不是重建：切走 on 时颜色才走得到 CSS 过渡，
+     不会整条重新亮一遍；格数变了（极少数）才重建 */
+  if (el.children.length !== total) {
+    let html = '';
+    for (let i = 0; i < total; i++) html += '<i></i>';
+    el.innerHTML = html;
   }
-  el.innerHTML = html;
+  for (let i = 0; i < total; i++) {
+    const c = el.children[i];
+    const cls = i < on ? (accent ? 'on a' : 'on') : '';
+    if (c.className !== cls) c.className = cls;
+  }
 }
 
 /* 同一小时里两件事时间上真的重叠，才算撞车 */
@@ -4985,7 +5032,13 @@ function tickNum(el, key, to, opts) {
 
 function dvPlayZone(z) {
   if (dvReduced()) return;
-  if (z === 'day') {
+  if (z === 'orb') {
+    /* 回到首页：圆环轻托上来；dock 在首启已由 orb-enter-rise 接管，别叠两次 */
+    dvPlay($('#orbZone'), '.orb-stage', { step: 0, y: '12px', max: 240 });
+    if (!document.querySelector('#orbZone').classList.contains('entering')) {
+      dvPlay($('#orbZone'), '.orb-dock', { step: 70, y: '12px', max: 240 });
+    }
+  } else if (z === 'day') {
     /* 二十四格：随机落下，每格自己挑时间，像雨点砸下来 */
     dvPlay($('#grid24'), '.cell', { step: 0, jitter: 210, y: '-14px', s: '.9', max: 240 });
     /* 进度条：从左往右逐格点亮 */
@@ -5004,6 +5057,7 @@ function dvPlayZone(z) {
     dvPlay($('#lifeZone'), '.life-item', { step: 24, y: '8px', max: 240 });
   } else if (z === 'me') {
     dvPlay($('#meZone'), '.me-sec', { step: 34, y: '10px', max: 240 });
+    dvPlay($('#meStats'), '.me-stat', { step: 26, y: '8px', max: 140 });
   }
 }
 
@@ -5109,7 +5163,7 @@ function setDockZone(zone) {
   /* 回到首页时，隔一阵子可以再搭一次话 */
   if (z === 'orb' && window.RifleAI && window.RifleAI.greet) window.RifleAI.greet('view');
   /* 部件入场：等这一帧的渲染落定再排，避免动画被跳过 */
-  if (z !== 'orb') requestAnimationFrame(() => dvPlayZone(z));
+  requestAnimationFrame(() => dvPlayZone(z));
 }
 /* 页面滚动发生在 .app 里，重置位置也要找它 */
 function scrollAppTop() {
