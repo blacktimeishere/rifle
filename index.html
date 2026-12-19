@@ -91,7 +91,7 @@
   .app::-webkit-scrollbar{width:0;height:0}
   /* 首页没有悬浮按钮，底部只留出导航高度，圆环与输入框撑满整屏 */
   /* --dockh 取自 dock 的 offsetHeight，已经含了安全区，不能再叠一次 */
-  body[data-view="orb"] .app{padding-bottom:var(--dockh,56px)}
+  body[data-view="orb"] .app{padding-bottom:calc(var(--dockh,52px) + 16px + var(--sb))}
   @media (min-width:520px){
     .app{border-left:1px solid var(--line);border-right:1px solid var(--line);
       min-height:100vh;padding-left:18px;padding-right:18px}
@@ -631,14 +631,50 @@
   html[data-theme="night"] .add-main{box-shadow:0 5px 18px rgba(0,0,0,.5),0 0 0 4px var(--paper)}
 
   /* ── 底部板块导航：让日程 / 训练两个板块成为可切换的两页 ── */
+  /* 右下角圆形切换钮：点开其余板块沿 90° 弧弹出，滚轮/上下滑也能直接切 */
   .dock{
-    position:fixed;left:0;right:0;bottom:0;z-index:45;
-    background:var(--paper);border-top:1px solid var(--line-2);
-    padding-bottom:var(--sb);
+    position:fixed;right:14px;bottom:calc(16px + var(--sb));z-index:45;
+    width:52px;height:52px;
     transition:opacity .16s var(--ease);
     /* 导航是按钮不是正文，长按不该选中文字 */
     -webkit-user-select:none;user-select:none;
+    touch-action:none;
   }
+  .dock-fab{
+    position:relative;z-index:2;
+    width:52px;height:52px;border-radius:50%;
+    display:grid;place-items:center;
+    background:var(--ink);color:var(--paper);border:0;
+    box-shadow:0 3px 14px rgba(0,0,0,.2);
+    transition:transform .18s var(--ease),background .18s var(--ease);
+  }
+  .dock-fab:active{transform:scale(.93)}
+  .dock-fab:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+  .dock-fab .ico{width:22px;height:22px;transform-box:fill-box;transform-origin:center}
+  .dock-menu{
+    position:absolute;right:0;bottom:0;width:52px;height:52px;pointer-events:none;
+  }
+  .dock-menu .dock-tab{
+    position:absolute;left:0;top:0;width:52px;height:52px;border-radius:50%;
+    display:grid;place-items:center;
+    background:var(--card);border:1px solid var(--line-2);color:var(--ink-2);
+    opacity:0;pointer-events:none;
+    transform:translate(0,0) scale(.35);
+    transition:transform .32s cubic-bezier(.2,1.1,.4,1),opacity .2s var(--ease);
+  }
+  .dock-menu .dock-tab:hover{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+  .dock-menu .dock-tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .dock-menu .dock-tab .ico{width:20px;height:20px;transform-box:fill-box;transform-origin:center}
+  .dock.expanded .dock-menu .dock-tab{
+    opacity:1;pointer-events:auto;
+    transform:translate(var(--dx,0px),var(--dy,0px)) scale(1);
+  }
+  .dock.expanded .dock-menu .dock-tab:nth-child(1){transition-delay:.02s}
+  .dock.expanded .dock-menu .dock-tab:nth-child(2){transition-delay:.05s}
+  .dock.expanded .dock-menu .dock-tab:nth-child(3){transition-delay:.08s}
+  .dock.expanded .dock-menu .dock-tab:nth-child(4){transition-delay:.11s}
+  /* 日程页的加号也在右下，展开时让开 */
+  body.dock-open .addbar{opacity:0;visibility:hidden;pointer-events:none}
   /* 键盘弹起时 fixed 底栏会被顶到键盘上方，正好压住输入框。
      直接淡出而不是滑走——位移会让人以为底栏在自己动 */
   body.kb-open .dock{opacity:0;visibility:hidden;pointer-events:none}
@@ -649,37 +685,13 @@
   body.kb-open .orb-dock{padding-bottom:12px}
   /* 底栏退场后不再需要给它留 158px，否则输入时下面空一大块 */
   body.kb-open .app{padding-bottom:calc(24px + var(--sb))}
-  .dock-in{width:min(480px,100%);margin:0 auto;height:54px;display:flex;align-items:stretch}
-  .dock-tab{
-    position:relative;flex:1 1 0;min-width:0;
-    display:flex;align-items:center;justify-content:center;gap:7px;
-    color:var(--ink-3);font-size:13px;font-weight:700;letter-spacing:.02em;
-    transition:background .16s var(--ease),color .16s var(--ease);
-  }
-  .dock-tab:hover{background:var(--card-hover);color:var(--ink)}
-  .dock-tab .ico{width:16px;height:16px}
-  .dock-tab .dt-num{
-    font-family:var(--font-mono);font-size:9px;font-weight:400;
-    letter-spacing:.04em;color:var(--ink-4);
-  }
-  .dock-tab[aria-current="page"]{background:var(--ink);color:var(--paper)}
-  .dock-tab[aria-current="page"] .dt-num{color:var(--paper);opacity:.62}
-  .dock-tab[aria-current="page"]::after{
-    content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--accent);
-  }
-  .dock-tab:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
-  .dock-sep{width:1px;flex:0 0 auto;background:var(--line-2);margin:9px 0}
   /* 图标常驻循环：幅度压在 3-4%，周期拉开，久看不累 */
-  .dock-tab .ico{transform-box:fill-box;transform-origin:center}
-  /* App 退到后台时冻结图标动画，不再让合成器空转 */
-  body[data-bg] .dock-tab .ico{animation-play-state:paused}
-  .dock-tab[data-zone="orb"] .ico{animation:ic-face 4.8s var(--ease) infinite}
-  .dock-tab[data-zone="day"] .ico{animation:ic-tick 4s var(--ease) infinite}
-  .dock-tab[data-zone="lab"] .ico{animation:ic-lift 3.6s var(--ease) infinite}
-  .dock-tab[data-zone="journal"] .ico{animation:ic-breathe 4.4s var(--ease) infinite}
-  .dock-tab[data-zone="me"] .ico{animation:ic-nod 5s var(--ease) infinite}
-  /* 选中时把同一节奏做得稍明显一点，不另起一套动画 */
-  .dock-tab[aria-current="page"] .ico{animation-duration:3s}
+  body[data-bg] .dock-tab .ico, body[data-bg] .dock-fab .ico{animation-play-state:paused}
+  .dock-fab[data-zone="orb"] .ico, .dock-tab[data-zone="orb"] .ico{animation:ic-face 4.8s var(--ease) infinite}
+  .dock-fab[data-zone="day"] .ico, .dock-tab[data-zone="day"] .ico{animation:ic-tick 4s var(--ease) infinite}
+  .dock-fab[data-zone="lab"] .ico, .dock-tab[data-zone="lab"] .ico{animation:ic-lift 3.6s var(--ease) infinite}
+  .dock-fab[data-zone="journal"] .ico, .dock-tab[data-zone="journal"] .ico{animation:ic-breathe 4.4s var(--ease) infinite}
+  .dock-fab[data-zone="me"] .ico, .dock-tab[data-zone="me"] .ico{animation:ic-nod 5s var(--ease) infinite}
   @keyframes ic-face{
     0%,100%{transform:scale(1)}
     50%{transform:scale(1.05)}
@@ -722,14 +734,6 @@
   .tb-p{flex:0 0 auto;color:var(--ink-4);font-size:10px}
   .tb-count{font-size:11px;color:var(--ink-3);margin-top:10px}
   .tb-warn{font-size:11px;color:var(--ink-2);background:var(--accent-wash);padding:9px 10px;margin-top:10px;line-height:1.6}
-
-  /* 五个板块在窄屏上放不下序号，藏掉数字，文字不折行 */
-  @media (max-width:360px){
-    .dock-tab{gap:4px;font-size:12px}
-    .dock-tab .dt-num{display:none}
-    .dock-tab .ico{width:14px;height:14px}
-    .dock-sep{margin:11px 0}
-  }
 
   /* ── 抽屉 ── */
   .scrim{
@@ -1606,7 +1610,7 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
   @media (max-width:720px){
     .orb-stage::before{width:min(66vh,400px);height:min(66vh,400px)}
     .orb-zone #orbCanvas,.orb-zone #orbAltCanvas{width:min(76vw,340px)}
-    .orb-dock{padding:0 14px calc(var(--sp-3) + var(--sb))}
+    .orb-dock{padding:0 74px calc(var(--sp-3) + var(--sb)) 14px}
     .ai-chat-log{max-height:min(24vh,176px)}
   }
   @media (max-height:680px){
@@ -2214,37 +2218,10 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
 </div>
 
 <nav class="dock" id="dock" aria-label="板块切换">
-  <div class="dock-in">
-    <button type="button" class="dock-tab" data-zone="orb" aria-current="page">
-      <span class="dt-num">01</span>
-      <svg class="ico" aria-hidden="true"><use href="#i-face"/></svg>
-      <span>首页</span>
-    </button>
-    <span class="dock-sep" aria-hidden="true"></span>
-    <button type="button" class="dock-tab" data-zone="day">
-      <span class="dt-num">02</span>
-      <svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg>
-      <span>日程</span>
-    </button>
-    <span class="dock-sep" aria-hidden="true"></span>
-    <button type="button" class="dock-tab" data-zone="lab">
-      <span class="dt-num">03</span>
-      <svg class="ico" aria-hidden="true"><use href="#i-dumbbell"/></svg>
-      <span>锻炼</span>
-    </button>
-    <span class="dock-sep" aria-hidden="true"></span>
-    <button type="button" class="dock-tab" data-zone="journal">
-      <span class="dt-num">04</span>
-      <svg class="ico" aria-hidden="true"><use href="#i-book"/></svg>
-      <span>日记</span>
-    </button>
-    <span class="dock-sep" aria-hidden="true"></span>
-    <button type="button" class="dock-tab" data-zone="me">
-      <span class="dt-num">05</span>
-      <svg class="ico" aria-hidden="true"><use href="#i-user"/></svg>
-      <span>我的</span>
-    </button>
-  </div>
+  <div class="dock-menu" id="dockMenu" role="menu" aria-label="其他板块"></div>
+  <button type="button" class="dock-fab" id="dockFab" data-zone="orb" aria-expanded="false" aria-controls="dockMenu" aria-label="切换板块">
+    <svg class="ico" aria-hidden="true"><use href="#i-face"/></svg>
+  </button>
 </nav>
 
 <div class="scrim" id="scrim" hidden></div>
@@ -3341,13 +3318,22 @@ function relText(min) {
 /* ── 版本与更新说明 ──
    发版时只改这两处：APP_VER 与 build.gradle 的 versionName 保持一致，
    CHANGELOG 里补一条。启动时若记录的版本不同，就弹一次。 */
-const APP_VER = '1.9.2';
+const APP_VER = '1.10.0';
 /* 版本号三段：主.次.修订
    - 修订（1.9.1）只修 bug，不发新包也行，发了也不弹
    - 次（2.0.0）加了能感知到的东西，才写进 CHANGELOG、才弹
    - 主（2.0.0）整体重做
    CHANGELOG 里没有当前版本号时，弹窗自动跳过。 */
 const CHANGELOG = {
+  '1.10.0': {
+    title: '底栏收进右下角的一颗圆钮',
+    items: [
+      '底部一整条五个按钮收成右下角一颗圆钮，当前板块的图标就在上面',
+      '点一下，其余四个板块沿弧线弹出来',
+      '滚轮或上下滑直接切板块，不用先点开',
+      '日程页的加号在展开时会自动让开'
+    ]
+  },
   '1.9.0': {
     title: '她开始有情绪了',
     items: [
@@ -4748,6 +4734,51 @@ function dvPlayZone(z) {
   }
 }
 
+/* ── 右下角切换钮：菜单沿 90° 弧弹出，滚轮/上下滑直接切 ── */
+const ZONE_ORDER = ['orb', 'day', 'lab', 'journal', 'me'];
+const ZONE_META = {
+  orb: { name: '首页', icon: '#i-face' },
+  day: { name: '日程', icon: '#i-clock' },
+  lab: { name: '锻炼', icon: '#i-dumbbell' },
+  journal: { name: '日记', icon: '#i-book' },
+  me: { name: '我的', icon: '#i-user' }
+};
+
+function renderDockMenu(zone) {
+  const menu = $('#dockMenu');
+  if (!menu) return;
+  const cur = ZONE_ORDER.includes(zone) ? zone : 'orb';
+  const others = ZONE_ORDER.filter((z) => z !== cur);
+  /* 半径和弧宽按「不重叠」算：52px 的圆，中心距要 ≥56，
+     弧宽 70°、R=140 时相邻中心距约 57 */
+  const R = 140;
+  menu.innerHTML = others.map((z, i) => {
+    /* 200°（左上）到 270°（正上）均匀铺开 */
+    const deg = 200 + (70 * i) / (others.length - 1);
+    const rad = deg * Math.PI / 180;
+    const dx = Math.round(Math.cos(rad) * R);
+    const dy = Math.round(Math.sin(rad) * R);
+    return `<button type="button" class="dock-tab" data-zone="${z}" role="menuitem" aria-label="${ZONE_META[z].name}" title="${ZONE_META[z].name}" style="--dx:${dx}px;--dy:${dy}px">
+      <svg class="ico" aria-hidden="true"><use href="${ZONE_META[z].icon}"/></svg>
+    </button>`;
+  }).join('');
+}
+
+function toggleDockMenu(open) {
+  const dock = $('#dock'), fab = $('#dockFab');
+  if (!dock || !fab) return;
+  const next = typeof open === 'boolean' ? open : !dock.classList.contains('expanded');
+  dock.classList.toggle('expanded', next);
+  fab.setAttribute('aria-expanded', String(next));
+  document.body.classList.toggle('dock-open', next);
+}
+
+function stepZone(dir) {
+  const cur = ZONE_ORDER.indexOf(document.body.dataset.view || 'orb');
+  const next = ZONE_ORDER[(cur + dir + ZONE_ORDER.length) % ZONE_ORDER.length];
+  gotoZone(next);
+}
+
 function setDockZone(zone) {
   const order = ['orb', 'day', 'lab', 'journal', 'me'];
   const z = order.includes(zone) ? zone : 'orb';
@@ -4759,6 +4790,14 @@ function setDockZone(zone) {
     if (b.dataset.zone === z) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
   });
+  /* 右下角的圆钮跟着当前板块换图标，菜单里只摆其余四个 */
+  renderDockMenu(z);
+  const fabEl = $('#dockFab');
+  if (fabEl) {
+    fabEl.dataset.zone = z;
+    const u = fabEl.querySelector('use');
+    if (u) u.setAttribute('href', ZONE_META[z].icon);
+  }
   if (nextEl) {
     nextEl.hidden = false;
     nextEl.dataset.dir = dir;
@@ -4795,6 +4834,7 @@ function scrollAppTop() {
 }
 
 function gotoZone(zone) {
+  toggleDockMenu(false);
   setDockZone(zone);
   scrollAppTop();
 }
@@ -4807,6 +4847,31 @@ function syncDockH() {
   const h = d.offsetHeight;
   if (h) document.documentElement.style.setProperty('--dockh', h + 'px');
 }
+/* 右下角切换钮：点开/收起，滚轮与上下滑直接换板块，点别处收起 */
+(function bindDockFab() {
+  const dock = $('#dock'), fab = $('#dockFab');
+  if (!dock || !fab) return;
+  fab.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleDockMenu();
+  });
+  dock.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    stepZone(e.deltaY > 0 ? 1 : -1);
+  }, { passive: false });
+  let touchY = null;
+  fab.addEventListener('touchstart', (e) => { touchY = e.touches[0].clientY; }, { passive: true });
+  fab.addEventListener('touchmove', (e) => {
+    if (touchY == null) return;
+    const dy = e.touches[0].clientY - touchY;
+    if (Math.abs(dy) > 24) { stepZone(dy < 0 ? 1 : -1); touchY = null; }
+  }, { passive: true });
+  fab.addEventListener('touchend', () => { touchY = null; });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#dock')) toggleDockMenu(false);
+  });
+})();
+
 window.addEventListener('resize', syncDockH);
 window.addEventListener('orientationchange', () => setTimeout(syncDockH, 160));
 if (window.ResizeObserver) {
