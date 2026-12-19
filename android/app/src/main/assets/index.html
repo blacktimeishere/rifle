@@ -1150,6 +1150,35 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
 
   /* ── 「我的」板块 ── */
   .me-zone{padding-top:calc(24px + env(safe-area-inset-top))}
+  /* ── 主线：人生目标 + 今年目标 ── */
+  .life-zone{padding-top:calc(24px + env(safe-area-inset-top))}
+  .life-top{margin-bottom:18px}
+  .life-h1{font-size:28px;font-weight:700;letter-spacing:-.02em;color:var(--ink);line-height:1.1}
+  .life-sub{margin-top:6px;font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;color:var(--ink-4)}
+  .life-sec{margin-top:22px}
+  .life-sec-head{display:flex;align-items:center;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  .life-idx{font-family:var(--font-mono);font-size:9px;color:var(--accent);letter-spacing:.1em}
+  .life-sec-t{font-size:13px;font-weight:700;color:var(--ink)}
+  .life-count{margin-left:auto;font-family:var(--font-mono);font-size:10px;color:var(--ink-4)}
+  .life-birth{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 0;border-bottom:1px dashed var(--line-2)}
+  .life-birth label{font-family:var(--font-mono);font-size:10px;color:var(--ink-3)}
+  .life-birth input{width:78px;height:30px;padding:0 8px;background:var(--card);border:1px solid var(--line-2);font-family:var(--font-mono);font-size:11px;color:var(--ink)}
+  .life-age{font-family:var(--font-mono);font-size:10px;color:var(--ink-4)}
+  .life-list{list-style:none;margin:0;padding:0}
+  .life-item{display:flex;align-items:flex-start;gap:9px;padding:11px 0;border-bottom:1px solid var(--line)}
+  .life-chk{flex:0 0 auto;width:18px;height:18px;margin-top:1px;display:grid;place-items:center;border:1px solid var(--line-3);background:var(--card);color:transparent;font-size:11px;line-height:1}
+  .life-item.is-done .life-chk{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+  .life-txt{flex:1 1 auto;min-width:0;font-size:13px;line-height:1.6;color:var(--ink);word-break:break-word}
+  .life-item.is-done .life-txt{color:var(--ink-4);text-decoration:line-through;text-decoration-color:var(--line-3)}
+  .life-meta{display:block;margin-top:3px;font-family:var(--font-mono);font-size:9px;color:var(--ink-4);letter-spacing:.02em;text-decoration:none}
+  .life-del{flex:0 0 auto;width:24px;height:24px;border:0;background:none;color:var(--ink-4);font-size:14px;line-height:1}
+  .life-del:hover{color:var(--accent)}
+  .life-empty{padding:14px 0;font-family:var(--font-mono);font-size:10px;color:var(--ink-4);letter-spacing:.04em}
+  .life-add{display:flex;gap:6px;padding:12px 0 4px}
+  .life-add input[type="text"]{flex:1 1 auto;min-width:0;height:36px;padding:0 10px;background:var(--card);border:1px solid var(--line-2);font-size:12px;color:var(--ink)}
+  .life-add input[type="number"]{flex:0 0 62px;height:36px;padding:0 6px;background:var(--card);border:1px solid var(--line-2);font-family:var(--font-mono);font-size:11px;color:var(--ink);text-align:center}
+  .life-addbtn{flex:0 0 36px;height:36px;border:1px solid var(--ink);background:var(--ink);color:var(--paper);font-size:15px;line-height:1}
+  .life-addbtn:hover{background:var(--accent);border-color:var(--accent)}
   .me-sec{margin-top:26px}
   .me-sec-head{display:flex;align-items:center;gap:9px;margin-bottom:12px}
   .me-sec-head .n{
@@ -1740,6 +1769,7 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
   <symbol id="i-orb" viewBox="0 0 8 8"><path d="M3 0h2v1H3zM2 1h1v1H2zM5 1h1v1H5zM1 2h1v4H1zM6 2h1v4H6zM2 6h4v1H2zM3 7h2v1H3z"/></symbol>
   <symbol id="i-face" viewBox="0 0 16 16"><path d="M4 0h6v1h-6zM3 1h2v1h-2zM9 1h2v1h-2zM2 2h2v1h-2zM10 2h2v1h-2zM2 3h1v1h-1zM11 3h1v1h-1zM1 4h2v1h-2zM11 4h2v1h-2zM1 5h1v1h-1zM4 5h1v1h-1zM9 5h1v1h-1zM11 5h1v1h-1zM1 6h1v1h-1zM12 6h1v1h-1zM1 7h1v1h-1zM12 7h1v1h-1zM2 8h1v1h-1zM11 8h1v1h-1zM3 9h2v1h-2zM9 9h2v1h-2zM2 10h2v1h-2zM10 10h2v1h-2zM2 11h2v1h-2zM10 11h2v1h-2zM1 12h3v1h-3zM10 12h3v1h-3zM0 13h4v1h-4zM12 13h4v1h-4zM0 14h16v1h-16z"/></symbol>
   <symbol id="i-book" viewBox="0 0 8 8"><path d="M1 0h6v1H1zM0 1h1v6H0zM7 1h1v6H7zM2 2h4v1H2zM2 3h4v1H2zM2 4h3v1H2z"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 8 8"><path d="M1 0h1v8H1zM2 1h5v1H2zM2 2h5v1H2zM2 3h4v1H2zM2 4h5v1H2z"/></symbol>
 </svg>
 
 <main class="app" id="top">
@@ -1985,6 +2015,45 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
     <div class="me-sec-head"><span class="n">04</span><h2 id="jrHistTitle">之前的日记</h2>
       <span class="sec-side" id="jrHistCount">0 篇</span></div>
     <div class="me-list jr-hist" id="jrHistory"></div>
+  </section>
+</div>
+
+<div class="view life-zone" id="lifeZone" hidden>
+  <header class="life-top">
+    <h1 class="life-h1">主线</h1>
+    <p class="life-sub">写下来，剩下的交给时间。</p>
+  </header>
+
+  <section class="life-sec" aria-labelledby="lifeGoalTitle">
+    <div class="life-sec-head">
+      <span class="life-idx">01</span>
+      <h2 class="life-sec-t" id="lifeGoalTitle">人生目标</h2>
+      <span class="life-count" id="lifeGoalCount">0 / 0</span>
+    </div>
+    <div class="life-birth">
+      <label for="lifeBirth">出生年份</label>
+      <input id="lifeBirth" type="number" inputmode="numeric" min="1900" max="2100" placeholder="如 1998">
+      <span class="life-age" id="lifeAgeHint">填了才能算「还有几年」</span>
+    </div>
+    <ul class="life-list" id="lifeGoalList"></ul>
+    <div class="life-add">
+      <input id="lifeGoalInput" type="text" maxlength="80" placeholder="比如：30 岁前走完十个国家" autocomplete="off">
+      <input id="lifeGoalAge" type="number" inputmode="numeric" min="1" max="120" placeholder="岁前">
+      <button type="button" class="life-addbtn" id="lifeGoalAdd" aria-label="加一条人生目标">＋</button>
+    </div>
+  </section>
+
+  <section class="life-sec" aria-labelledby="lifeYearTitle">
+    <div class="life-sec-head">
+      <span class="life-idx">02</span>
+      <h2 class="life-sec-t" id="lifeYearTitle">今年的目标</h2>
+      <span class="life-count" id="lifeYearCount">0 / 0</span>
+    </div>
+    <ul class="life-list" id="lifeYearList"></ul>
+    <div class="life-add">
+      <input id="lifeYearInput" type="text" maxlength="80" placeholder="今年要完成的一件大事" autocomplete="off">
+      <button type="button" class="life-addbtn" id="lifeYearAdd" aria-label="加一条今年目标">＋</button>
+    </div>
   </section>
 </div>
 
@@ -3337,13 +3406,22 @@ function relText(min) {
 /* ── 版本与更新说明 ──
    发版时只改这两处：APP_VER 与 build.gradle 的 versionName 保持一致，
    CHANGELOG 里补一条。启动时若记录的版本不同，就弹一次。 */
-const APP_VER = '1.11.0';
+const APP_VER = '1.12.0';
 /* 版本号三段：主.次.修订
    - 修订（1.9.1）只修 bug，不发新包也行，发了也不弹
    - 次（2.0.0）加了能感知到的东西，才写进 CHANGELOG、才弹
    - 主（2.0.0）整体重做
    CHANGELOG 里没有当前版本号时，弹窗自动跳过。 */
 const CHANGELOG = {
+  '1.12.0': {
+    title: '加了「主线」板块',
+    items: [
+      '新的板块「主线」：写下这辈子想完成的事，和今年要完成的事',
+      '人生目标可以填「几岁前」——填了出生年份后，会算出还有几年',
+      '今年目标带完成进度（比如 2 / 5）',
+      '切换钮的菜单里多了主线，图标是一面小旗'
+    ]
+  },
   '1.11.0': {
     title: '圆钮可以拖着走了',
     items: [
@@ -3389,7 +3467,8 @@ const VER_SEEN_KEY = 'rifle-seen-ver';
 
 /* 兼容 v1：tasks / routines 字段与旧版完全一致；新增字段均为可选，读取时补默认值。 */
 const emptyFitness = () => ({ lib: [], templates: {}, picks: {}, mode: 'plan', journal: [] });
-let state = { tasks: [], routines: [], skips: [], fitness: emptyFitness(), termStart: '' };
+const emptyLife = () => ({ birthYear: 0, goals: [], annual: [] });
+let state = { tasks: [], routines: [], skips: [], fitness: emptyFitness(), termStart: '', life: emptyLife() };
 let theme = 'paper';
 let editing = null;      // 正在编辑的任务 id，null = 新建
 let draft = { at: '09:00', dur: 30, area: 'body', repeat: 'once', weekday: 1, subs: [] };
@@ -3473,10 +3552,36 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const IMG_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,/;
 
+/* 主线：人生目标（可带「几岁前」）+ 年度目标。两类都只存文字和完成态，轻量 */
+function normLife(raw) {
+  const out = { birthYear: 0, goals: [], annual: [] };
+  if (!raw || typeof raw !== 'object') return out;
+  const by = Number(raw.birthYear);
+  out.birthYear = Number.isInteger(by) && by >= 1900 && by <= 2100 ? by : 0;
+  out.goals = (Array.isArray(raw.goals) ? raw.goals : [])
+    .filter((g) => g && String(g.text || '').trim())
+    .slice(0, 60).map((g) => ({
+      id: String(g.id || uid()),
+      text: String(g.text).trim().slice(0, 80),
+      byAge: (Number.isInteger(Number(g.byAge)) && Number(g.byAge) >= 1 && Number(g.byAge) <= 120) ? Number(g.byAge) : 0,
+      done: !!g.done, doneAt: g.doneAt || null
+    }));
+  out.annual = (Array.isArray(raw.annual) ? raw.annual : [])
+    .filter((a) => a && String(a.text || '').trim())
+    .slice(0, 80).map((a) => ({
+      id: String(a.id || uid()),
+      year: (Number.isInteger(Number(a.year)) && Number(a.year) >= 2000 && Number(a.year) <= 2100) ? Number(a.year) : new Date().getFullYear(),
+      text: String(a.text).trim().slice(0, 80),
+      done: !!a.done, doneAt: a.doneAt || null
+    }));
+  return out;
+}
+
 function normalizeState(raw) {
-  const out = { tasks: [], routines: [], skips: [], fitness: emptyFitness(), termStart: '' };
+  const out = { tasks: [], routines: [], skips: [], fitness: emptyFitness(), termStart: '', life: emptyLife() };
   if (!raw || typeof raw !== 'object') return out;
   out.termStart = DATE_RE.test(String(raw.termStart || '')) ? raw.termStart : '';
+  out.life = normLife(raw.life);
 
   out.routines = (Array.isArray(raw.routines) ? raw.routines : [])
     .filter((r) => r && typeof r === 'object' && TIME_RE.test(String(r.at || '')))
@@ -4763,12 +4868,13 @@ function dvPlayZone(z) {
 }
 
 /* ── 右下角切换钮：菜单沿 90° 弧弹出，滚轮/上下滑直接切 ── */
-const ZONE_ORDER = ['orb', 'day', 'lab', 'journal', 'me'];
+const ZONE_ORDER = ['orb', 'day', 'lab', 'journal', 'life', 'me'];
 const ZONE_META = {
   orb: { name: '首页', icon: '#i-face' },
   day: { name: '日程', icon: '#i-clock' },
   lab: { name: '锻炼', icon: '#i-dumbbell' },
   journal: { name: '日记', icon: '#i-book' },
+  life: { name: '主线', icon: '#i-flag' },
   me: { name: '我的', icon: '#i-user' }
 };
 
@@ -4779,7 +4885,7 @@ function renderDockMenu(zone) {
   const others = ZONE_ORDER.filter((z) => z !== cur);
   /* 半径和弧宽按「不重叠」算：52px 的圆，中心距要 ≥56，
      弧宽 70°、R=140 时相邻中心距约 57 */
-  const R = 140;
+  const R = 190;
   /* 菜单朝 FAB 的「内侧」展开：靠右向左，靠左向右；靠下向上，靠上向下 */
   const fab = $('#dockFab');
   const fr = fab ? fab.getBoundingClientRect() : null;
@@ -4817,11 +4923,11 @@ function stepZone(dir) {
 }
 
 function setDockZone(zone) {
-  const order = ['orb', 'day', 'lab', 'journal', 'me'];
+  const order = ['orb', 'day', 'lab', 'journal', 'life', 'me'];
   const z = order.includes(zone) ? zone : 'orb';
   const prev = document.body.dataset.view || 'orb';
   const dir = order.indexOf(z) >= order.indexOf(prev) ? 'next' : 'back';
-  const map = { orb: 'orbZone', day: 'viewDay', lab: 'fitZone', journal: 'journalZone', me: 'meZone' };
+  const map = { orb: 'orbZone', day: 'viewDay', lab: 'fitZone', journal: 'journalZone', life: 'lifeZone', me: 'meZone' };
   const nextEl = $('#' + map[z]);
   $$('.dock-tab').forEach((b) => {
     if (b.dataset.zone === z) b.setAttribute('aria-current', 'page');
@@ -4854,6 +4960,7 @@ function setDockZone(zone) {
   syncDockH();
   if (z === 'me') renderMe();
   if (z === 'journal' && window.RifleJournal) window.RifleJournal.render();
+  if (z === 'life' && window.RifleLife) window.RifleLife.render();
   /* 回到首页时把对话滚到底：她可能在别的板块里说过话 */
   if (z === 'orb') {
     const log = document.querySelector('#aiChatLog');
@@ -5012,8 +5119,8 @@ document.addEventListener('focusin', (e) => {
 
 /* ── 左右滑动切换板块：横滑切页，竖滑照常滚屏 ── */
 (function initZoneSwipe() {
-  const order = ['orb', 'day', 'lab', 'journal', 'me'];
-  const map = { orb: 'orbZone', day: 'viewDay', lab: 'fitZone', journal: 'journalZone', me: 'meZone' };
+  const order = ['orb', 'day', 'lab', 'journal', 'life', 'me'];
+  const map = { orb: 'orbZone', day: 'viewDay', lab: 'fitZone', journal: 'journalZone', life: 'lifeZone', me: 'meZone' };
   const TH = 54;                 /* 触发阈值 px */
   const canT = !!(window.CSS && CSS.supports && CSS.supports('translate', '1px'));
   let sx = 0, sy = 0, tracking = false, axis = '', t0 = 0, curView = null, swallowUntil = 0;
@@ -5340,7 +5447,7 @@ document.addEventListener('keydown', (e) => {
   const a = document.activeElement;
   if (a && a.classList && a.classList.contains('dock-tab') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
     e.preventDefault();
-    const zones = ['orb', 'day', 'lab', 'journal', 'me'];
+    const zones = ['orb', 'day', 'lab', 'journal', 'life', 'me'];
     const cur = zones.indexOf(a.dataset.zone);
     const next = zones[(cur + (e.key === 'ArrowRight' ? 1 : zones.length - 1)) % zones.length];
     gotoZone(next);
@@ -11839,6 +11946,127 @@ let currentDay = dayKey();
   if (!seen) setTimeout(() => { if (!active && !document.hidden) start(0); }, 1500);
 })();
 
+
+/* ── 主线：人生目标（可带「几岁前」）+ 今年目标 ── */
+(function bindLife() {
+  const data = () => (state.life || (state.life = emptyLife()));
+  const ageNow = () => {
+    const by = data().birthYear;
+    return by ? new Date().getFullYear() - by : 0;
+  };
+
+  function goalHtml(g) {
+    let meta = '';
+    if (g.byAge) {
+      meta = g.byAge + ' 岁前';
+      if (data().birthYear) {
+        const left = g.byAge - ageNow();
+        meta += g.done ? ' · 已做到' : (left > 0 ? ' · 还有 ' + left + ' 年' : ' · 已到期');
+      }
+    }
+    return `<li class="life-item${g.done ? ' is-done' : ''}" data-life-goal="${esc(g.id)}">
+      <button type="button" class="life-chk" data-life-toggle="goal" aria-pressed="${g.done}" aria-label="标记完成">✓</button>
+      <span class="life-txt">${esc(g.text)}${meta ? `<span class="life-meta">${esc(meta)}</span>` : ''}</span>
+      <button type="button" class="life-del" data-life-del="goal" aria-label="删除这条">×</button>
+    </li>`;
+  }
+
+  function render() {
+    const d = data();
+    const gl = $('#lifeGoalList'), yl = $('#lifeYearList');
+    if (!gl || !yl) return;
+
+    const birth = $('#lifeBirth'), ageHint = $('#lifeAgeHint');
+    if (birth && document.activeElement !== birth) birth.value = d.birthYear || '';
+    if (ageHint) ageHint.textContent = d.birthYear ? ('今年 ' + ageNow() + ' 岁') : '填了才能算「还有几年」';
+
+    const goals = Array.isArray(d.goals) ? d.goals : [];
+    $('#lifeGoalCount').textContent = goals.filter((g) => g.done).length + ' / ' + goals.length;
+    gl.innerHTML = goals.length
+      ? goals.map(goalHtml).join('')
+      : '<li class="life-empty">还没写。先想一件这辈子一定要做的事。</li>';
+
+    const year = new Date().getFullYear();
+    const anns = (Array.isArray(d.annual) ? d.annual : []).filter((a) => a.year === year);
+    $('#lifeYearCount').textContent = anns.filter((a) => a.done).length + ' / ' + anns.length;
+    $('#lifeYearTitle').textContent = year + ' 年的目标';
+    yl.innerHTML = anns.length
+      ? anns.map((a) => `<li class="life-item${a.done ? ' is-done' : ''}" data-life-year="${esc(a.id)}">
+          <button type="button" class="life-chk" data-life-toggle="year" aria-pressed="${a.done}" aria-label="标记完成">✓</button>
+          <span class="life-txt">${esc(a.text)}</span>
+          <button type="button" class="life-del" data-life-del="year" aria-label="删除这条">×</button>
+        </li>`).join('')
+      : '<li class="life-empty">今年还没定目标。</li>';
+  }
+
+  function addGoal() {
+    const inp = $('#lifeGoalInput'), ageInp = $('#lifeGoalAge');
+    const text = (inp.value || '').trim().slice(0, 80);
+    if (!text) { inp.focus(); return; }
+    const byAge = Math.max(0, Math.min(120, Math.floor(Number(ageInp.value) || 0)));
+    data().goals.unshift({ id: uid(), text, byAge, done: false, doneAt: null });
+    persist(); render();
+    inp.value = ''; ageInp.value = '';
+    inp.focus();
+  }
+
+  function addYear() {
+    const inp = $('#lifeYearInput');
+    const text = (inp.value || '').trim().slice(0, 80);
+    if (!text) { inp.focus(); return; }
+    data().annual.unshift({ id: uid(), year: new Date().getFullYear(), text, done: false, doneAt: null });
+    persist(); render();
+    inp.value = '';
+    inp.focus();
+  }
+
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-life-toggle]');
+    if (t) {
+      const kind = t.dataset.lifeToggle;
+      const item = t.closest('.life-item');
+      const id = item && (item.dataset.lifeGoal || item.dataset.lifeYear);
+      const list = kind === 'goal' ? data().goals : data().annual;
+      const it = Array.isArray(list) ? list.find((x) => x.id === id) : null;
+      if (it) {
+        it.done = !it.done;
+        it.doneAt = it.done ? new Date().toISOString() : null;
+        persist(); render();
+      }
+      return;
+    }
+    const del = e.target.closest('[data-life-del]');
+    if (del) {
+      const kind = del.dataset.lifeDel;
+      const item = del.closest('.life-item');
+      const id = item && (item.dataset.lifeGoal || item.dataset.lifeYear);
+      const d = data();
+      if (kind === 'goal') d.goals = d.goals.filter((g) => g.id !== id);
+      else d.annual = d.annual.filter((a) => a.id !== id);
+      persist(); render();
+      return;
+    }
+    if (e.target.closest('#lifeGoalAdd')) { addGoal(); return; }
+    if (e.target.closest('#lifeYearAdd')) { addYear(); return; }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    const a = document.activeElement;
+    if (a === $('#lifeGoalInput') || a === $('#lifeGoalAge')) { e.preventDefault(); addGoal(); }
+    else if (a === $('#lifeYearInput')) { e.preventDefault(); addYear(); }
+  });
+
+  document.addEventListener('change', (e) => {
+    if (e.target !== $('#lifeBirth')) return;
+    const v = Math.floor(Number(e.target.value) || 0);
+    data().birthYear = (v >= 1900 && v <= 2100) ? v : 0;
+    persist(); render();
+  });
+
+  window.RifleLife = { render };
+  render();
+})();
 </script>
 </body>
 </html>
