@@ -650,6 +650,8 @@
     transition:transform .18s var(--ease),background .18s var(--ease);
   }
   .dock-fab:active{transform:scale(.93)}
+  /* 拖动中：放大一点、去掉过渡延迟，手指底下要跟手 */
+  .dock.dragging .dock-fab{transform:scale(1.08);box-shadow:0 8px 24px rgba(0,0,0,.3);transition:none}
   .dock-fab:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
   .dock-fab .ico{width:22px;height:22px;transform-box:fill-box;transform-origin:center}
   .dock-menu{
@@ -3335,13 +3337,22 @@ function relText(min) {
 /* ── 版本与更新说明 ──
    发版时只改这两处：APP_VER 与 build.gradle 的 versionName 保持一致，
    CHANGELOG 里补一条。启动时若记录的版本不同，就弹一次。 */
-const APP_VER = '1.10.1';
+const APP_VER = '1.11.0';
 /* 版本号三段：主.次.修订
    - 修订（1.9.1）只修 bug，不发新包也行，发了也不弹
    - 次（2.0.0）加了能感知到的东西，才写进 CHANGELOG、才弹
    - 主（2.0.0）整体重做
    CHANGELOG 里没有当前版本号时，弹窗自动跳过。 */
 const CHANGELOG = {
+  '1.11.0': {
+    title: '圆钮可以拖着走了',
+    items: [
+      '右下角的圆钮按住就能拖到屏幕任意位置，松手停在那儿',
+      '拖到的位置会记住，下次打开还在那；转屏后会拉回屏内',
+      '菜单朝圆钮的内侧展开：在右下朝左上，拖到左上就朝右下',
+      '原来在圆钮上上下滑切换板块的手势取消了（和拖动是同一个手势），滚轮切换保留'
+    ]
+  },
   '1.10.0': {
     title: '底栏收进右下角的一颗圆钮',
     items: [
@@ -4769,12 +4780,19 @@ function renderDockMenu(zone) {
   /* 半径和弧宽按「不重叠」算：52px 的圆，中心距要 ≥56，
      弧宽 70°、R=140 时相邻中心距约 57 */
   const R = 140;
+  /* 菜单朝 FAB 的「内侧」展开：靠右向左，靠左向右；靠下向上，靠上向下 */
+  const fab = $('#dockFab');
+  const fr = fab ? fab.getBoundingClientRect() : null;
+  const fcx = fr && fr.width ? fr.left + fr.width / 2 : (innerWidth || 390) - 40;
+  const fcy = fr && fr.height ? fr.top + fr.height / 2 : (innerHeight || 800) - 40;
+  const sx = fcx < (innerWidth || 390) / 2 ? -1 : 1;
+  const sy = fcy < (innerHeight || 800) / 2 ? -1 : 1;
   menu.innerHTML = others.map((z, i) => {
-    /* 200°（左上）到 270°（正上）均匀铺开 */
+    /* 200°（左上）到 270°（正上）均匀铺开，再按所在半区翻转 */
     const deg = 200 + (70 * i) / (others.length - 1);
     const rad = deg * Math.PI / 180;
-    const dx = Math.round(Math.cos(rad) * R);
-    const dy = Math.round(Math.sin(rad) * R);
+    const dx = Math.round(Math.cos(rad) * R) * sx;
+    const dy = Math.round(Math.sin(rad) * R) * sy;
     return `<button type="button" class="dock-tab" data-zone="${z}" role="menuitem" aria-label="${ZONE_META[z].name}" title="${ZONE_META[z].name}" style="--dx:${dx}px;--dy:${dy}px">
       <svg class="ico" aria-hidden="true"><use href="${ZONE_META[z].icon}"/></svg>
     </button>`;
@@ -4785,6 +4803,8 @@ function toggleDockMenu(open) {
   const dock = $('#dock'), fab = $('#dockFab');
   if (!dock || !fab) return;
   const next = typeof open === 'boolean' ? open : !dock.classList.contains('expanded');
+  /* 展开时按 FAB 当前位置重算扇形朝向（它可能被拖到别处了） */
+  if (next) renderDockMenu(document.body.dataset.view || 'orb');
   dock.classList.toggle('expanded', next);
   fab.setAttribute('aria-expanded', String(next));
   document.body.classList.toggle('dock-open', next);
@@ -4864,26 +4884,89 @@ function syncDockH() {
   const h = d.offsetHeight;
   if (h) document.documentElement.style.setProperty('--dockh', h + 'px');
 }
-/* 右下角切换钮：点开/收起，滚轮与上下滑直接换板块，点别处收起 */
+/* 右下角切换钮：点开/收起，可自由拖动（位置记住），滚轮换板块，点别处收起。
+   原来 FAB 上的上下滑切换已让位给拖动——两者是同一个手势，只能留一个 */
 (function bindDockFab() {
   const dock = $('#dock'), fab = $('#dockFab');
   if (!dock || !fab) return;
+  const POS_KEY = 'rifle-fab-pos';
+  const DRAG_T = 6;
+
+  function placeDock(x, y) {
+    const w = dock.offsetWidth || 52, h = dock.offsetHeight || 52;
+    const pad = 6;
+    x = Math.max(pad, Math.min(x, innerWidth - w - pad));
+    y = Math.max(pad, Math.min(y, innerHeight - h - pad));
+    dock.style.left = Math.round(x) + 'px';
+    dock.style.top = Math.round(y) + 'px';
+    dock.style.right = 'auto';
+    dock.style.bottom = 'auto';
+    return { x: Math.round(x), y: Math.round(y) };
+  }
+
+  function savePos() {
+    const r = dock.getBoundingClientRect();
+    try { localStorage.setItem(POS_KEY, JSON.stringify({ x: Math.round(r.left), y: Math.round(r.top) })); } catch (e) {}
+  }
+
+  /* 恢复上次拖到的位置；没有就用 CSS 默认的右下角 */
+  try {
+    const p = JSON.parse(localStorage.getItem(POS_KEY) || 'null');
+    if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) placeDock(p.x, p.y);
+  } catch (e) {}
+
   fab.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (fab.dataset.dragEnd === '1') { fab.dataset.dragEnd = ''; return; }
     toggleDockMenu();
   });
+
   dock.addEventListener('wheel', (e) => {
     e.preventDefault();
     stepZone(e.deltaY > 0 ? 1 : -1);
   }, { passive: false });
-  let touchY = null;
-  fab.addEventListener('touchstart', (e) => { touchY = e.touches[0].clientY; }, { passive: true });
-  fab.addEventListener('touchmove', (e) => {
-    if (touchY == null) return;
-    const dy = e.touches[0].clientY - touchY;
-    if (Math.abs(dy) > 24) { stepZone(dy < 0 ? 1 : -1); touchY = null; }
-  }, { passive: true });
-  fab.addEventListener('touchend', () => { touchY = null; });
+
+  /* 拖动：移动超过 6px 才算拖，避免轻点被误判 */
+  let drag = null;
+  fab.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    try { fab.setPointerCapture(e.pointerId); } catch (err) {}
+    const r = dock.getBoundingClientRect();
+    drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: r.left, oy: r.top, moved: false };
+  });
+  fab.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+    if (!drag.moved) {
+      if (Math.hypot(dx, dy) < DRAG_T) return;
+      drag.moved = true;
+      dock.classList.add('dragging');
+      toggleDockMenu(false);      /* 一开始拖就把菜单收掉 */
+    }
+    placeDock(drag.ox + dx, drag.oy + dy);
+  });
+  const endDrag = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const moved = drag.moved;
+    drag = null;
+    dock.classList.remove('dragging');
+    if (moved) {
+      savePos();
+      fab.dataset.dragEnd = '1';
+      setTimeout(() => { if (fab.dataset.dragEnd === '1') fab.dataset.dragEnd = ''; }, 80);
+    }
+  };
+  fab.addEventListener('pointerup', endDrag);
+  fab.addEventListener('pointercancel', endDrag);
+
+  /* 屏幕尺寸变了（横竖屏切换）可能把圆钮留在屏外，拉回来 */
+  window.addEventListener('resize', () => {
+    if (!dock.style.left) return;
+    const r = dock.getBoundingClientRect();
+    placeDock(r.left, r.top);
+  });
+
   document.addEventListener('click', (e) => {
     if (!e.target.closest('#dock')) toggleDockMenu(false);
   });
