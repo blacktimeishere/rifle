@@ -633,7 +633,8 @@
   /* ── 底部板块导航：让日程 / 训练两个板块成为可切换的两页 ── */
   /* 右下角圆形切换钮：点开其余板块沿 90° 弧弹出，滚轮/上下滑也能直接切 */
   .dock{
-    position:fixed;right:14px;bottom:calc(16px + var(--sb));z-index:45;
+    position:fixed;right:max(14px, calc((100vw - 480px) / 2 + 14px));
+    bottom:calc(16px + var(--sb));z-index:45;
     width:52px;height:52px;
     transition:opacity .16s var(--ease);
     /* 导航是按钮不是正文，长按不该选中文字 */
@@ -1617,6 +1618,22 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
     .orb-stage::before{width:min(52vh,360px);height:min(52vh,360px)}
     .orb-zone #orbCanvas,.orb-zone #orbAltCanvas{width:min(44vh,300px)}
     .ai-chat-log{max-height:min(21vh,148px);gap:var(--sp-2)}
+  }
+  /* 矮横屏（手机横放）：首页拆左右两栏——圆环在左、对话在右，别把一条消息挤成 82px 高 */
+  @media (orientation:landscape) and (max-height:520px){
+    body[data-view="orb"] .app{max-width:none;padding-left:16px;padding-right:16px}
+    /* 横屏首页是全宽，切换钮跟着回屏幕右下角 */
+    .dock{right:14px}
+    .orb-zone{
+      flex-direction:row;align-items:center;justify-content:center;
+      gap:24px;padding-top:0;
+      min-height:calc(100dvh - var(--dockh,52px));
+    }
+    .orb-stage{flex:1 1 0;min-width:0;padding-bottom:0}
+    .orb-stage::before{width:min(80vh,300px);height:min(80vh,300px)}
+    .orb-zone #orbCanvas,.orb-zone #orbAltCanvas{width:min(62vh,240px)}
+    .orb-dock{flex:1 1 0;min-width:0;max-width:360px;padding:0 0 var(--sb)}
+    .ai-chat-log{max-height:min(52vh,200px)}
   }
   @media (max-width:360px){
     .chat-avatar.has-img{width:16px;height:16px}
@@ -3318,7 +3335,7 @@ function relText(min) {
 /* ── 版本与更新说明 ──
    发版时只改这两处：APP_VER 与 build.gradle 的 versionName 保持一致，
    CHANGELOG 里补一条。启动时若记录的版本不同，就弹一次。 */
-const APP_VER = '1.10.0';
+const APP_VER = '1.10.1';
 /* 版本号三段：主.次.修订
    - 修订（1.9.1）只修 bug，不发新包也行，发了也不弹
    - 次（2.0.0）加了能感知到的东西，才写进 CHANGELOG、才弹
