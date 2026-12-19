@@ -3341,7 +3341,7 @@ function relText(min) {
 /* ── 版本与更新说明 ──
    发版时只改这两处：APP_VER 与 build.gradle 的 versionName 保持一致，
    CHANGELOG 里补一条。启动时若记录的版本不同，就弹一次。 */
-const APP_VER = '1.9.1';
+const APP_VER = '1.9.2';
 /* 版本号三段：主.次.修订
    - 修订（1.9.1）只修 bug，不发新包也行，发了也不弹
    - 次（2.0.0）加了能感知到的东西，才写进 CHANGELOG、才弹
@@ -6850,6 +6850,7 @@ let currentDay = dayKey();
     out.push('5. 用户主动说过的偏好、近况、心情，用 remember_about_user 记下来，一条不超过 40 字；没说过的不编。');
     out.push('6. 不要主动报好感度数字，也不要用关系来换用户做事；被问起就轻轻带过。');
     out.push('7. 平时不用强调自己是 AI、助手或程序，也别说「我可以帮你」这种开场；被认真问起时如实说，不编造身份。');
+    out.push('8. 用户提到累、熬夜、没吃饭、最近事多时，答完正事可以顺口关心一句（问一句或短句，如「先吃点东西」）；不说教、不每次都说。');
     return out.join('\n');
   }
 
@@ -8668,33 +8669,6 @@ let currentDay = dayKey();
   const bootAt = Date.now();
   let greetShown = false;
 
-  const COLD_FACTS = [
-    '傍晚时核心体温最高，力量通常也比清晨好一点。',
-    '睡眠大约九十分钟一个周期，深浅交替着走一整夜。',
-    '大脑只占体重的百分之二，却用掉全身约五分之一的能量。',
-    '咖啡因的半衰期约五小时，下午三点那杯到晚上八点还剩一半。',
-    '人的生物钟其实略长于二十四小时，每天靠光照校准回来。',
-    '早晨在户外待一刻钟，比闹钟更能把作息拉回正轨。',
-    '轻微缺水时，先来的往往是疲倦，而不是口渴。',
-    '训练后肌肉蛋白合成会升高一天左右，同一部位不必天天练。',
-    '拉伸放在训练后更合适，训练前更适合动态热身。',
-    '走神时大脑并没有关机，反而有一组区域更忙。',
-    '紧张的时候一分钟会显得更长，因为注意力变密了。',
-    '把呼气拉得比吸气长，心率通常几十秒内就会降下来。',
-    '一天里早晨最高、晚上最矮，身高能差一到两厘米。',
-    '打哈欠会传染，但四岁以下的孩子大多不接这一招。',
-    '香蕉在植物学上算浆果，草莓反而不算。',
-    '指甲在夏天长得比冬天快一些。',
-    '蜂蜜水分少、酸性强，密封好能放很多年。',
-    '骨头按同等重量比，抗压能力比混凝土还强。',
-    '猫一天平均睡十二到十六个小时。',
-    '地球上大部分火山活动发生在海底。',
-    '睡眠不足时，大脑会更偏爱高糖高油的食物。',
-    '蓝光不是唯一影响入睡的光，亮度和照射的时间点同样关键。',
-    '同一条路，回程总觉得比去程短，这是记忆在偷懒。',
-    '手写比打字记得更牢，因为动作也参与了记忆。'
-  ];
-
   let greetState = loadGreetState();
   let greetBusy = false;
 
@@ -8810,11 +8784,20 @@ let currentDay = dayKey();
     return [];
   }
 
-  function greetPickFact() {
-    let pool = COLD_FACTS.map((_, i) => i).filter((i) => greetState.facts.indexOf(i) < 0);
-    if (!pool.length) pool = COLD_FACTS.map((_, i) => i);
-    const idx = pool[Math.floor(Math.random() * pool.length)];
-    return { idx: idx, text: COLD_FACTS[idx] };
+  /* 关心：不凭空安慰，只在她确实看到某个情形时说一句；语气轻，不催。 */
+  function greetCare(v) {
+    const out = [];
+    const h = v.hour;
+    const n = v.pending.length;
+    const doneAll = v.total > 0 && n === 0;
+    if (doneAll) out.push('今天辛苦了，剩下的时间归你。');
+    if (h >= 23 || h < 5) out.push(doneAll ? '都这个点了，早点睡。' : '都这个点了，忙完就去睡，别熬太深。');
+    if (h >= 12 && h < 14 && n) out.push('中午了，吃口热的再回来。');
+    if (n >= 4) out.push('今天排了 ' + n + ' 件，做完一件歇一下。');
+    if (v.late.length >= 2) out.push('过点的不少，挑一件顺手的先做，别都压着。');
+    if (aiSoul.gapDays >= 2) out.push('几天没见，来了就好。');
+    if (v.left.length && h >= 21) out.push('训练还留着，今晚不方便就明天，不硬撑。');
+    return out;
   }
 
   function greetCompose() {
@@ -8823,7 +8806,6 @@ let currentDay = dayKey();
     const status = greetStatus(v);
     const fit = greetFitness(v);
     const lines = [];
-    let fact = null;
 
     /* 上次说过的那句就别再说了，换另一说法 */
     const pickLine = (list) => {
@@ -8840,7 +8822,6 @@ let currentDay = dayKey();
       lines.push(pickLine(fit));
     }
 
-    /* 没事可报的时候多讲冷知识；有事的时候偶尔也塞一句，别每次都像催办 */
     /* 熟了以后，偶尔提一句它记得的事；只碰心情和近况，不拿偏好套今天 */
     if (lines.length <= 1 && aiSoul.notes.length && Math.random() < 0.24) {
       const pool = aiSoul.notes.filter((n) => n.kind !== 'pref' && Date.now() - n.at < 14 * 86400000);
@@ -8859,17 +8840,20 @@ let currentDay = dayKey();
       }
     }
 
+    /* 关心：有具体事在报时偶尔带一句；没事可报时多半说关心 */
     const busyBody = lines.length > 1;
-    const wantFact = !lines.length || Math.random() < (busyBody ? 0.08 : 0.26);
-    if (wantFact) fact = greetPickFact();
-    if (fact) {
-      const lead = lines.length ? (Math.random() < 0.5 ? '另外，' : '对了，') : (Math.random() < 0.35 ? '冷知识：' : '');
-      lines.push(lead + fact.text);
+    const care = greetCare(v);
+    if (care.length) {
+      const wantCare = !lines.length || Math.random() < (busyBody ? 0.5 : 0.75);
+      if (wantCare) {
+        const line = pickLine(care);
+        if (line) lines.push(line);
+      }
     }
 
     if (!lines.length) {
       lines.push('今天还是空的，想安排点什么？');
-    } else if (!fact && canDo && Math.random() < (busyBody ? 0.3 : 0.45)) {
+    } else if (canDo && Math.random() < (busyBody ? 0.3 : 0.45)) {
       lines.push(v.pending.length
         ? (Math.random() < 0.5 ? '要我往后挪一挪吗？' : '要我改一下吗？')
         : '要不要我把明天的安排先排出来？');
@@ -8888,7 +8872,7 @@ let currentDay = dayKey();
       const alt = status.length > 1 ? status.find((s) => s !== lines[0]) : null;
       text = alt ? [alt].concat(lines.slice(1)).join('') : text + ' 我在这儿盯着。';
     }
-    return { text: text, factIdx: fact ? fact.idx : null };
+    return { text: text };
   }
 
   async function greetMaybe(reason) {
@@ -8913,7 +8897,7 @@ let currentDay = dayKey();
     if (!text) return;
     greetBusy = true;
     greetShown = true;
-    saveGreetState(text, pick.factIdx);
+    saveGreetState(text, null);
 
     try {
       showChatTyping();
