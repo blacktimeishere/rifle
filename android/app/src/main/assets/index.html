@@ -1754,6 +1754,83 @@ html[data-theme="night"] .fit-zone .set-btn.on{background:var(--accent);border-c
     .tour-card,.tour-card[data-place="top"],.tour-text.swap,.tour-face,.tour-face.talk,
     .tour-face .tf-eyes,.tour-face .tf-talkmouth,.tour-hole::before{animation:none}
   }
+
+  /* ══ 全局质感与动效层 ══════════════════════════════════════
+     保持「清冷纸面 + 雾蓝 + 零圆角」的底子，只补质感和手感：
+     环境光/纸纹很淡，只在留白处感觉得到；动画全部尊重 prefers-reduced-motion */
+
+  :root{
+    --sh-1:0 1px 2px rgba(39,49,59,.04),0 8px 22px -14px rgba(39,49,59,.22);
+    --sh-2:0 2px 6px rgba(39,49,59,.06),0 18px 40px -20px rgba(39,49,59,.34);
+    --dur-1:.14s;--dur-2:.28s;--dur-3:.5s;
+    --ease-spring:cubic-bezier(.22,1.18,.36,1);
+  }
+  html[data-theme="night"]{
+    --sh-1:0 1px 2px rgba(0,0,0,.22),0 10px 26px -14px rgba(0,0,0,.6);
+    --sh-2:0 2px 8px rgba(0,0,0,.3),0 22px 44px -20px rgba(0,0,0,.7);
+  }
+
+  /* 纸面：环境光 + 纸纹。z-index 9999 且不接事件，只做覆盖层 */
+  body::before{
+    content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(820px 480px at 6% -6%,var(--accent-wash),transparent 62%),
+      radial-gradient(680px 420px at 104% 104%,var(--accent-wash),transparent 60%);
+  }
+  body::after{
+    content:"";position:fixed;inset:0;z-index:9999;pointer-events:none;
+    opacity:.028;mix-blend-mode:multiply;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.15 0 0 0 0 0.19 0 0 0 0 0.23 0 0 0 .7 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    background-size:140px 140px;
+  }
+  html[data-theme="night"] body::after{mix-blend-mode:screen;opacity:.03}
+
+  /* 标题与主数字的油墨渐变：上实下虚，像印在纸上 */
+  .hero-num{
+    background:linear-gradient(180deg,var(--ink) 0%,var(--ink) 56%,var(--ink-2) 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    font-feature-settings:"tnum";
+  }
+  .me-stat b{font-feature-settings:"tnum"}
+
+  /* 卡片：加一层极浅的投影，和纯描边比多一点“纸上浮起”的层次 */
+  .me-stat{box-shadow:var(--sh-1)}
+  .me-list{box-shadow:var(--sh-1)}
+  .jr-card{box-shadow:var(--sh-1)}
+
+  /* 统一按压手感：快按快回，幅度小 */
+  .btn{transition:background .16s var(--ease),color .16s var(--ease),border-color .16s var(--ease),transform .12s var(--ease)}
+  .btn:active{transform:translateY(1px) scale(.985)}
+  .chip:active{transform:scale(.955)}
+  .me-btn:active{transform:translateY(1px);transition-duration:.08s}
+  .icon-btn:active{transform:scale(.9);transition-duration:.08s}
+  .life-addbtn:active{transform:scale(.94);transition-duration:.08s}
+  .life-chk:active,.life-del:active{transform:scale(.88);transition-duration:.08s}
+  .me-gift-row:active{background:var(--accent-wash)}
+
+  /* 完成任务：勾选框弹一下 + 整行一道扫光 */
+  .row.just-done::after{
+    content:"";position:absolute;left:0;bottom:-1px;height:2px;width:100%;
+    background:var(--accent);transform-origin:left center;pointer-events:none;
+    animation:rowSweep .58s var(--ease-out);
+  }
+  @keyframes rowSweep{0%{transform:scaleX(0);opacity:1}62%{opacity:1}100%{transform:scaleX(1);opacity:0}}
+
+  /* 主线条目勾选：底色闪一下 + 勾选框弹一下 */
+  .life-item.just-done{animation:lifeFlash .62s var(--ease-out)}
+  @keyframes lifeFlash{from{background:var(--accent-wash)}to{background:transparent}}
+  .life-item.just-done .life-chk{animation:pop .32s var(--ease-out)}
+
+  /* 有悬停设备时才启用卡片轻浮，触屏不启用免得“粘住” */
+  @media (hover:hover) and (pointer:fine){
+    .me-stat{transition:transform var(--dur-2) var(--ease),box-shadow var(--dur-2) var(--ease),border-color var(--dur-2) var(--ease)}
+    .me-stat:hover{transform:translateY(-2px);box-shadow:var(--sh-2);border-color:var(--line-2)}
+    .me-list{transition:box-shadow var(--dur-2) var(--ease)}
+    .me-list:hover{box-shadow:var(--sh-2)}
+  }
+
+  /* 主题切换：圆形揭示的过渡由 JS 用 View Transitions 驱动，这里关掉默认交叉淡入 */
+  ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 </style>
 </head>
 <body>
@@ -3406,13 +3483,23 @@ function relText(min) {
 /* ── 版本与更新说明 ──
    发版时只改这两处：APP_VER 与 build.gradle 的 versionName 保持一致，
    CHANGELOG 里补一条。启动时若记录的版本不同，就弹一次。 */
-const APP_VER = '1.12.0';
+const APP_VER = '1.13.0';
 /* 版本号三段：主.次.修订
    - 修订（1.9.1）只修 bug，不发新包也行，发了也不弹
    - 次（2.0.0）加了能感知到的东西，才写进 CHANGELOG、才弹
    - 主（2.0.0）整体重做
    CHANGELOG 里没有当前版本号时，弹窗自动跳过。 */
 const CHANGELOG = {
+  '1.13.0': {
+    title: '纸面质感与动效',
+    items: [
+      '页面底色加了一层很淡的环境光和纸纹，卡片带上了浅投影',
+      '按钮、勾选框、标签按下时有回弹；有鼠标的设备上卡片会轻浮一下',
+      '首页剩几件、我的页统计数字会从旧值滚到新值',
+      '勾掉任务时整行扫过一道光；勾掉主线目标时底色闪一下',
+      '换配色改成从按钮处向外扩散的圆形揭示'
+    ]
+  },
   '1.12.0': {
     title: '加了「主线」板块',
     items: [
@@ -3970,7 +4057,7 @@ function renderHero(list = todayTasks()) {
   const occupied = occupiedHours(list).size;
   const doneN = list.filter((t) => t.done).length;
 
-  $('#heroNum').textContent = pad2(left);
+  tickNum($('#heroNum'), 'hero:left', left, { pad: true, dur: 420 });
 
 
   // 排期条
@@ -4654,17 +4741,36 @@ function deleteTask() {
 }
 
 /* ── 主题 / 提示 / 数据 ── */
-function setTheme(next) {
-  theme = next === 'night' ? 'night' : 'paper';
-  document.documentElement.setAttribute('data-theme', theme);
-  $$('[data-theme-toggle]').forEach((b) => {
-    b.setAttribute('aria-pressed', String(theme === 'night'));
-    b.setAttribute('aria-label', theme === 'night' ? '切换到纸张配色' : '切换到夜间配色');
-    const u = b.querySelector('use');
-    if (u) u.setAttribute('href', theme === 'night' ? '#i-sun' : '#i-moon');
-  });
-  $('meta[name="theme-color"]').setAttribute('content', theme === 'night' ? '#161c22' : '#ffffff');
-  try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
+function setTheme(next, origin) {
+  const apply = () => {
+    theme = next === 'night' ? 'night' : 'paper';
+    document.documentElement.setAttribute('data-theme', theme);
+    $$('[data-theme-toggle]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(theme === 'night'));
+      b.setAttribute('aria-label', theme === 'night' ? '切换到纸张配色' : '切换到夜间配色');
+      const u = b.querySelector('use');
+      if (u) u.setAttribute('href', theme === 'night' ? '#i-sun' : '#i-moon');
+    });
+    $('meta[name="theme-color"]').setAttribute('content', theme === 'night' ? '#161c22' : '#ffffff');
+    try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
+  };
+  /* 从点击处向外扩散的圆形揭示；不支持 View Transitions 或减少动效时直接切 */
+  if (origin && !dvReduced() && typeof document.startViewTransition === 'function') {
+    try {
+      const r = origin.getBoundingClientRect();
+      const x = Math.round(r.left + r.width / 2), y = Math.round(r.top + r.height / 2);
+      const maxR = Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)));
+      const vt = document.startViewTransition(apply);
+      vt.ready.then(() => {
+        document.documentElement.animate(
+          { clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + maxR + 'px at ' + x + 'px ' + y + 'px)'] },
+          { duration: 560, easing: 'cubic-bezier(.22,.75,.24,1)', pseudoElement: '::view-transition-new(root)' }
+        );
+      }).catch(() => {});
+      return;
+    } catch (e) {}
+  }
+  apply();
 }
 
 function toast(msg) {
@@ -4846,6 +4952,37 @@ function dvLit(root, sel, step, cap) {
   void root.offsetWidth;
   els.forEach((el) => el.classList.add('dv-lit'));
 }
+/* 数字滚动：从上次显示值缓到新值，首次从 0 滚上来；减少动效时直接落位。
+   _tickPrev 记住「上次显示到哪」，别每次重绘都从 0 重滚。
+   同元素被连续调用时用 token 让上一段 rAF 自动作废，避免两段一起写。 */
+const _tickPrev = {};
+function tickNum(el, key, to, opts) {
+  if (!el) return;
+  const o = opts || {};
+  const target = Math.max(0, Math.round(Number(to) || 0));
+  const prev = (_tickPrev[key] == null) ? (o.from == null ? 0 : o.from) : _tickPrev[key];
+  _tickPrev[key] = target;
+  let node = el.firstChild;
+  if (!node || node.nodeType !== 3) {
+    node = document.createTextNode('');
+    el.insertBefore(node, el.firstChild);
+  }
+  const fmt = o.pad ? (v) => String(v).padStart(2, '0') : String;
+  el._tick = (el._tick || 0) + 1;
+  const token = el._tick;
+  if (dvReduced() || prev === target) { node.nodeValue = fmt(target); return; }
+  const dur = o.dur == null ? 520 : o.dur;
+  const t0 = performance.now();
+  node.nodeValue = fmt(prev);
+  const step = (now) => {
+    if (el._tick !== token) return;
+    const p = Math.min(1, (now - t0) / dur);
+    node.nodeValue = fmt(Math.round(prev + (target - prev) * (1 - Math.pow(1 - p, 3))));
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 function dvPlayZone(z) {
   if (dvReduced()) return;
   if (z === 'day') {
@@ -4862,6 +4999,9 @@ function dvPlayZone(z) {
     dvPlay($('#fitZone'), '.fit-top, .lab-tabs', { step: 45, y: '8px', max: 160 });
   } else if (z === 'journal') {
     dvPlay($('#journalZone'), '.jr-top, .jr-datebar, .jr-card, .me-sec', { step: 30, y: '10px', max: 240 });
+  } else if (z === 'life') {
+    dvPlay($('#lifeZone'), '.life-top, .life-sec', { step: 42, y: '10px', max: 200 });
+    dvPlay($('#lifeZone'), '.life-item', { step: 24, y: '8px', max: 240 });
   } else if (z === 'me') {
     dvPlay($('#meZone'), '.me-sec', { step: 34, y: '10px', max: 240 });
   }
@@ -5204,13 +5344,14 @@ function renderMe() {
   const seven = rateLastDays(byDate, 7);
   const streak = completionStreak(byDate);
   $('#meStats').innerHTML = `
-    <div class="me-stat hi"><b>${days}</b><span>记录天数</span></div>
-    <div class="me-stat"><b>${workout}</b><span>锻炼打卡</span></div>
-    <div class="me-stat"><b>${seven.tot ? Math.round(seven.rate * 100) : 0}<small>%</small></b><span>近七天完成率</span></div>
-    <div class="me-stat"><b>${streak}<small>天</small></b><span>连续达标</span></div>
-    <div class="me-stat"><b id="meStatPoints">0</b><span>当前点数</span></div>
-    <div class="me-stat"><b id="meStatGifts">0</b><span>已送礼物</span></div>`;
+    <div class="me-stat hi"><b data-stat="days" data-to="${days}">${days}</b><span>记录天数</span></div>
+    <div class="me-stat"><b data-stat="workout" data-to="${workout}">${workout}</b><span>锻炼打卡</span></div>
+    <div class="me-stat"><b data-stat="rate" data-to="${seven.tot ? Math.round(seven.rate * 100) : 0}">${seven.tot ? Math.round(seven.rate * 100) : 0}<small>%</small></b><span>近七天完成率</span></div>
+    <div class="me-stat"><b data-stat="streak" data-to="${streak}">${streak}<small>天</small></b><span>连续达标</span></div>
+    <div class="me-stat"><b data-stat="points" id="meStatPoints" data-to="0">0</b><span>当前点数</span></div>
+    <div class="me-stat"><b data-stat="gifts" id="meStatGifts" data-to="0">0</b><span>已送礼物</span></div>`;
   syncMeSoulStats();
+  tickMeStats();
   const night = document.documentElement.getAttribute('data-theme') === 'night';
   $('#meThemeBtn').textContent = night ? '纸张' : '夜间';
 
@@ -5235,14 +5376,23 @@ function renderMe() {
 }
 /* 点数 / 礼物这两格跟着 soul 走。soul 的数据在 AI 模块（另一个 IIFE）里，
    只能走它的只读入口拿；模块没加载好时先按 0 显示，不报错。 */
+/* 数据总览前 4 格：从上次值滚到新值；后 2 格由 syncMeSoulStats 处理 */
+function tickMeStats(){
+  $$('#meStats [data-stat]').forEach((el) => {
+    if (el.id === 'meStatPoints' || el.id === 'meStatGifts') return;
+    tickNum(el, 'stat:' + el.dataset.stat, Number(el.dataset.to) || 0, { dur: 560 });
+  });
+}
 function syncMeSoulStats(){
   const pEl = $('#meStatPoints');
   const gEl = $('#meStatGifts');
   if (!pEl && !gEl) return;
   const s = (window.RifleAI && window.RifleAI.soul) ? window.RifleAI.soul() : null;
-  if (pEl) pEl.textContent = String(s ? s.points : 0);
+  if (pEl) tickNum(pEl, 'stat:points', s ? s.points : 0, { dur: 440 });
   if (gEl) {
-    gEl.textContent = String(s ? s.giftTotal : 0);
+    const old = gEl.querySelector('small');
+    if (old) old.remove();
+    tickNum(gEl, 'stat:gifts', s ? s.giftTotal : 0, { dur: 440 });
     const unit = document.createElement('small');
     unit.textContent = '件';
     gEl.appendChild(unit);
@@ -5414,7 +5564,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (e.target.closest('[data-theme-toggle], #meThemeBtn')) {
-    setTheme(theme === 'night' ? 'paper' : 'night');
+    setTheme(theme === 'night' ? 'paper' : 'night', e.target.closest('[data-theme-toggle], #meThemeBtn'));
     if ($('#meZone').hidden === false) renderMe();
     return;
   }
@@ -5427,7 +5577,7 @@ document.addEventListener('click', (e) => {
         localStorage.removeItem('daygrid-lab-v1');
         localStorage.removeItem('daygrid-lab-migrated-v1');
       } catch (err) {}
-      state = { tasks: [], routines: [], skips: [], fitness: emptyFitness() };
+      state = { tasks: [], routines: [], skips: [], fitness: emptyFitness(), termStart: '', life: emptyLife() };
       persist(); render(); renderMe(); toast('已清空全部数据');
     }
     return;
@@ -5436,7 +5586,7 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('#importBtn')) { $('#importFile').click(); return; }
   if (e.target.closest('#resetBtn')) {
     if (confirm('清空所有记录，从头开始？这一操作不能撤销。')) {
-      state = { tasks: [], routines: [], skips: [], fitness: emptyFitness() };
+      state = { tasks: [], routines: [], skips: [], fitness: emptyFitness(), termStart: '', life: emptyLife() };
       persist(); render(); toast('已清空');
     }
     return;
@@ -12032,6 +12182,10 @@ let currentDay = dayKey();
         it.done = !it.done;
         it.doneAt = it.done ? new Date().toISOString() : null;
         persist(); render();
+        if (it.done && id) {
+          const row = document.querySelector('[data-life-goal="' + id + '"]') || document.querySelector('[data-life-year="' + id + '"]');
+          if (row) row.classList.add('just-done');
+        }
       }
       return;
     }
